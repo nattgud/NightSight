@@ -135,6 +135,8 @@
     <Style x:Key="PageScroll" TargetType="ScrollViewer">
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-        <Setter Property="Padding" Value="40,28,40,40" />
+        <!-- Lite luft till höger så att rullningslisten inte hamnar på fönstrets storleksram. -->
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Padding" Value="40,28,34,40" />
     </Style>
 </ResourceDictionary>
