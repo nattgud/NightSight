@@ -169,7 +169,7 @@ public sealed partial class MonitorViewModel : ObservableObject
             GpuTempText = l.GpuTempC is { } t ? $"{t:0} °C" : L.T("Kunde inte läsas", "Could not be read");
         }
         CurrentGame = svc.CurrentGame;
-        GameProgress = ProgressText(svc.GameMeasured);
+        GameProgress = ProgressText(svc.GameMeasured) + (svc.LiveFrames is { } lf ? $"  ·  {lf.Fps:0} FPS" : "");
         TooShortText = ShortText(svc.LastTooShortGame);
         RefreshAlerts();
     }

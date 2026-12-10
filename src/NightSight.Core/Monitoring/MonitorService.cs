@@ -72,6 +72,9 @@ public sealed class MonitorService : IDisposable
 
     public ShortSession? LastTooShortGame => _games.LastTooShort;
 
+    /// <summary>Senaste FPS-avläsningen under pågående spel (null om ingen).</summary>
+    public FrameWindow? LiveFrames { get; private set; }
+
     /// <summary>Sensorerna, för hårdvarusidans fläktar och klockor (samma instans, ingen dubbel drivrutin).</summary>
     public ISensorReader Sensors => _sensors;
 
@@ -203,6 +206,7 @@ public sealed class MonitorService : IDisposable
             if (_settings().Monitor.FpsMeasurement) FpsHelper.EnsureRunning();
         }
         if (game.Stats is { } st) _games.NoteMemory(mem, st.TopOthers);
+        LiveFrames = _games.IsActive && game.Frames is { Frames: > 0 } fw ? fw : _games.IsActive ? LiveFrames : null;
         if (report is not null && s.GameSessionReports)
         {
             alerts.Add(StoreSession(report));
