@@ -176,6 +176,66 @@ public sealed class MonitorProbe : IMonitorProbe
         return true;
     }
 
+    private (int Pid, long Create, long Cpu, long Stamp)? _gamePrev;
+
+    public GameProcessStats? GameProcess(int pid)
+    {
+        try
+        {
+            var snapshot = ReadProcesses();
+            var now = Stopwatch.GetTimestamp();
+            var game = snapshot.FirstOrDefault(p => p.Pid == pid);
+            if (game is null) return null;
+            double? cores = null;
+            if (_gamePrev is { } prev && prev.Pid == pid && prev.Create == game.CreateTime)
+            {
+                var wall100ns = (now - prev.Stamp) * 10_000_000.0 / Stopwatch.Frequency;
+                if (wall100ns > 0) cores = Math.Clamp((game.CpuTime100ns - prev.Cpu) / wall100ns, 0, Environment.ProcessorCount);
+            }
+            _gamePrev = (pid, game.CreateTime, game.CpuTime100ns, now);
+            var others = snapshot
+                .Where(p => p.Pid != pid && p.Pid > 4)
+                .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase) // t.ex. alla Chrome-processer tillsammans
+                .Select(g => new ProcessMemory(g.First().Pid, g.Key, g.Sum(p => p.PrivateBytes)))
+                .OrderByDescending(p => p.PrivateBytes)
+                .Take(3)
+                .ToList();
+            return new GameProcessStats(cores, game.PrivateBytes, others);
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Spelprocessen kunde inte läsas");
+            return null;
+        }
+    }
+
+    public double? ProcessVramMb(int pid)
+    {
+        if (_gpuCountersMissing) return null;
+        try
+        {
+            if (!PerformanceCounterCategory.Exists("GPU Process Memory")) return null;
+            var data = new PerformanceCounterCategory("GPU Process Memory").ReadCategory();
+            var dedicated = data["Dedicated Usage"];
+            if (dedicated is null) return null;
+            var prefix = $"pid_{pid}_";
+            double total = 0;
+            var found = false;
+            foreach (InstanceData inst in dedicated.Values)
+            {
+                if (!inst.InstanceName.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                total += inst.RawValue;
+                found = true;
+            }
+            return found ? total / (1024 * 1024) : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Grafikminne per process kunde inte läsas");
+            return null;
+        }
+    }
+
     public bool HasVisibleWindow(int pid)
     {
         var found = false;

@@ -11,6 +11,9 @@ public interface IUserActivity
 
     /// <summary>Processen som äger förgrundsfönstret, eller null.</summary>
     ForegroundApp? GetForegroundApp();
+
+    /// <summary>GDI-namnet (t.ex. \\.\DISPLAY1) på skärmen där förgrundsfönstret visas, eller null.</summary>
+    string? ForegroundDisplayName() => null;
 }
 
 public sealed record ForegroundApp(int Pid, string Name);
@@ -27,6 +30,36 @@ public sealed class UserActivity : IUserActivity
             return TimeSpan.FromMilliseconds(ms);
         }
     }
+
+    public string? ForegroundDisplayName()
+    {
+        try
+        {
+            var hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return null;
+            var mon = MonitorFromWindow(hwnd, 2 /* MONITOR_DEFAULTTONEAREST */);
+            if (mon == IntPtr.Zero) return null;
+            var info = new MONITORINFOEX { cbSize = (uint)Marshal.SizeOf<MONITORINFOEX>() };
+            return GetMonitorInfoEx(mon, ref info) ? info.szDevice : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct MONITORINFOEX
+    {
+        public uint cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetMonitorInfoW")]
+    private static extern bool GetMonitorInfoEx(IntPtr hMonitor, ref MONITORINFOEX info);
 
     public ForegroundApp? GetForegroundApp()
     {

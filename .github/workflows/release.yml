@@ -35,6 +35,12 @@ jobs:
         shell: pwsh
         run: if (-not (Test-Path publish/NightSight.Elevated.exe)) { throw "NightSight.Elevated.exe is missing from the publish folder" }
 
+      - name: Publish FPS meter (NativeAOT)
+        run: |
+          dotnet publish src/NightSight.Fps/NightSight.Fps.csproj -c Release -r win-x64 -p:PublishAot=true -o fps
+          if (-not (Test-Path fps/NightSight.Fps.exe)) { throw "NightSight.Fps.exe was not built" }
+          Copy-Item fps/NightSight.Fps.exe publish/
+
       - name: Release notes from CHANGELOG.md
         shell: pwsh
         run: |

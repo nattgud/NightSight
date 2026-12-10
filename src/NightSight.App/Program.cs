@@ -38,6 +38,22 @@ public static class Program
                 try { Autostart.Remove(); } catch { }
                 try
                 {
+                    // FPS-mätaren ligger i %ProgramFiles% och tas bort med en administratörsfråga.
+                    if (File.Exists(NightSight.Core.Monitoring.FpsHelper.InstalledExe))
+                    {
+                        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                            Path.Combine(AppContext.BaseDirectory, "NightSight.Elevated.exe"), $"remove-fps {Guid.NewGuid():D}")
+                        {
+                            UseShellExecute = true,
+                            Verb = "runas",
+                            WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+                        });
+                        p?.WaitForExit(20_000);
+                    }
+                }
+                catch { }
+                try
+                {
                     if (Directory.Exists(AppPaths.LocalDataDir)) Directory.Delete(AppPaths.LocalDataDir, true);
                 }
                 catch { }

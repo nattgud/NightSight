@@ -191,8 +191,18 @@ public sealed class MonitorService : IDisposable
         {
             _foreground = null;
         }
+        var wasActive = _games.IsActive ? _games.CurrentPid : 0;
+        var game = GameExtras(tick, fullscreen, mem);
         var report = _games.Feed(now, fullscreen, _foreground, new GameSample(cpu, maxCore, mem, sensors.GpuLoadPercent,
-            sensors.VramUsedMb, sensors.VramTotalMb, sensors.CpuTempC, sensors.GpuTempC, sensors.GpuThermalThrottling));
+            sensors.VramUsedMb, sensors.VramTotalMb, sensors.CpuTempC, sensors.GpuTempC, sensors.GpuThermalThrottling,
+            game.Cores, game.PrivateBytes, game.Gpu, game.Vram, game.Frames));
+        if (_games.IsActive && _games.CurrentPid != wasActive)
+        {
+            // Ny session: skärmens uppdateringsfrekvens och FPS-mätaren (startas utan fråga om den är godkänd).
+            _games.NoteRefreshRate(RefreshRateOfForeground());
+            if (_settings().Monitor.FpsMeasurement) FpsHelper.EnsureRunning();
+        }
+        if (game.Stats is { } st) _games.NoteMemory(mem, st.TopOthers);
         if (report is not null && s.GameSessionReports)
         {
             alerts.Add(StoreSession(report));
@@ -210,6 +220,53 @@ public sealed class MonitorService : IDisposable
         }
 
         Dispatch(alerts, fullscreen, s.NotificationsEnabled);
+    }
+
+    private readonly record struct GameExtra(GameProcessStats? Stats, double? Cores, long? PrivateBytes, double? Gpu, double? Vram, FrameWindow? Frames);
+
+    /// <summary>Mätningar av själva spelprocessen. Görs bara i helskärm; grafikräknarna läses var 20:e sekund.</summary>
+    private GameExtra GameExtras(long tick, bool fullscreen, double mem)
+    {
+        if (!fullscreen || _foreground is not { } fg || GameSessionTracker.NotGames.Contains(fg.Name)) return default;
+        try
+        {
+            var stats = _probe.GameProcess(fg.Pid);
+            double? gpu = null, vram = null;
+            if (tick % 2 == 0)
+            {
+                gpu = _probe.ProcessGpu().Where(p => p.Pid == fg.Pid).Select(p => (double?)p.Percent).FirstOrDefault();
+                vram = _probe.ProcessVramMb(fg.Pid);
+            }
+            FrameWindow? frames = null;
+            if (_settings().Monitor.FpsMeasurement && FpsHelper.Status == FpsHelperStatus.Ready)
+            {
+                frames = FpsHelper.Read(fg.Pid);
+                if (frames is null) FpsHelper.EnsureRunning(); // har den avslutats? starta igen (högst var 30:e sekund)
+            }
+            return new GameExtra(stats, stats?.CpuCores, stats?.PrivateBytes, gpu, vram, frames);
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Spelprocessen kunde inte mätas");
+            return default;
+        }
+    }
+
+    private int? RefreshRateOfForeground()
+    {
+        try
+        {
+            var name = _activity.ForegroundDisplayName();
+            var displays = _ctx.Displays.GetDisplays();
+            var d = displays.FirstOrDefault(x => string.Equals(x.DeviceName, name, StringComparison.OrdinalIgnoreCase))
+                    ?? displays.FirstOrDefault(x => x.IsPrimary);
+            return d?.Current.RefreshHz;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Skärmens uppdateringsfrekvens kunde inte läsas");
+            return null;
+        }
     }
 
     private void Dispatch(List<MonitorAlert> alerts, bool fullscreen, bool notify)
@@ -243,7 +300,8 @@ public sealed class MonitorService : IDisposable
 
     private MonitorAlert StoreSession(GameSessionReport r)
     {
-        Log.Information("Spelsession {Game}: {Verdict} (GPU {Gpu}, CPU {Cpu}, kärna {Core})", r.Game, r.Verdict, r.GpuAvg, r.CpuAvg, r.MaxCoreAvg);
+        Log.Information("Spelsession {Game}: {Verdict} (GPU {Gpu:0}, CPU {Cpu:0}, kärna {Core:0}, spelet {Cores:0.0} kärnor, FPS {Fps:0} / 1 % {Low:0} / hack {Hitches}, {Hz} Hz)",
+            r.Game, r.Verdict, r.GpuAvg, r.CpuAvg, r.MaxCoreAvg, r.GameCpuCores, r.FpsAvg, r.FpsLow1, r.Hitches, r.RefreshHz);
         _state.Update(st =>
         {
             st.GameSessions.Insert(0, r);

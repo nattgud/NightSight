@@ -18,6 +18,9 @@ public sealed class MonitorSettings
     public int GpuTempWarningC { get; set; } = 85;
     public bool EventLogAlerts { get; set; } = true;
     public bool GameSessionReports { get; set; } = true;
+
+    /// <summary>Använd FPS-mätaren under spel (om den är godkänd).</summary>
+    public bool FpsMeasurement { get; set; } = true;
 }
 
 public sealed class AppSettings

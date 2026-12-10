@@ -20,6 +20,9 @@ public enum GameVerdict
 
     /// <summary>Datorn är väl utnyttjad utan tydlig flaskhals.</summary>
     Balanced,
+
+    /// <summary>Spelet är lätt för datorn (t.ex. äldre spel) och flyter.</summary>
+    Light,
 }
 
 /// <summary>Sammanfattning av en spelsession. Sparas i state.json (de senaste 20).</summary>
@@ -37,6 +40,28 @@ public sealed class GameSessionReport
     public double? GpuTempMax { get; set; }
     public double? CpuTempMax { get; set; }
     public double ThermalThrottleShare { get; set; }
+
+    /// <summary>Snitt bilder per sekund (null om FPS-mätningen inte var på).</summary>
+    public double? FpsAvg { get; set; }
+
+    /// <summary>1 % lägsta: snittet av de långsammaste 1 % bildrutorna, omräknat till bilder per sekund.</summary>
+    public double? FpsLow1 { get; set; }
+
+    /// <summary>Tydliga hack (bildrutor som tog minst 2,5 gånger så lång tid som vanligt och över 1/30 s).</summary>
+    public int? Hitches { get; set; }
+
+    public int? RefreshHz { get; set; }
+
+    /// <summary>Hur många kärnors arbete spelet själv gjorde (1,0 = en kärna för fullt).</summary>
+    public double? GameCpuCores { get; set; }
+
+    public double? GameRamMb { get; set; }
+    public double? GameVramMb { get; set; }
+    public double? GameGpuAvg { get; set; }
+
+    /// <summary>De program utöver spelet som använde mest minne när minnet var som fullast, t.ex. "chrome 3,1 GB".</summary>
+    public List<string> MemoryHogs { get; set; } = new();
+
     public string Title { get; set; } = "";
     public string Summary { get; set; } = "";
     public List<string> Advice { get; set; } = new();
@@ -54,15 +79,23 @@ public readonly record struct GameSample(
     double? VramTotalMb,
     double? CpuTempC,
     double? GpuTempC,
-    bool? GpuThermalThrottling);
+    bool? GpuThermalThrottling,
+    double? GameCpuCores = null,
+    long? GamePrivateBytes = null,
+    double? GameGpuPercent = null,
+    double? GameVramMb = null,
+    FrameWindow? Frames = null);
+
+/// <summary>Det som mäts en gång per session snarare än per mätning.</summary>
+public sealed record GameContext(int? RefreshHz, IReadOnlyList<ProcessMemory>? MemoryHogs);
+
+/// <summary>En spelsession som tog slut innan det fanns tillräckligt med mätningar.</summary>
+public sealed record ShortSession(string Game, DateTimeOffset Start, DateTimeOffset End);
 
 /// <summary>
 /// Följer spelsessioner (ett program i helskärm) och avgör efteråt om datorn har kapacitet över
 /// eller kämpar. Ren logik utan systemanrop, så den kan testas med påhittade värden.
 /// </summary>
-/// <summary>En spelsession som tog slut innan det fanns tillräckligt med mätningar.</summary>
-public sealed record ShortSession(string Game, DateTimeOffset Start, DateTimeOffset End);
-
 public sealed class GameSessionTracker
 {
     /// <summary>De första mätningarna hoppas över – laddningsskärmar ger missvisande värden.</summary>
@@ -95,6 +128,9 @@ public sealed class GameSessionTracker
     private int _misses;
     private int _seen;
     private readonly List<GameSample> _samples = new();
+    private int? _refreshHz;
+    private double _peakRam = -1;
+    private IReadOnlyList<ProcessMemory>? _hogs;
 
     public GameSessionTracker(Func<double> gpuTempLimit, bool hybridGraphics)
     {
@@ -109,6 +145,23 @@ public sealed class GameSessionTracker
 
     /// <summary>Antal mätningar som räknas i pågående session (efter uppvärmningen).</summary>
     public int Measured => _samples.Count;
+
+    /// <summary>Processen som spelas just nu (0 om inget).</summary>
+    public int CurrentPid => _game is null ? 0 : _pid;
+
+    /// <summary>Skärmens uppdateringsfrekvens där spelet visas.</summary>
+    public void NoteRefreshRate(int? hz)
+    {
+        if (hz is > 0) _refreshHz = hz;
+    }
+
+    /// <summary>Sparar vilka andra program som använde mest minne när minnet var som fullast.</summary>
+    public void NoteMemory(double ramPercent, IReadOnlyList<ProcessMemory> topOthers)
+    {
+        if (ramPercent < _peakRam || topOthers.Count == 0) return;
+        _peakRam = ramPercent;
+        _hogs = topOthers;
+    }
 
     /// <summary>Senaste session som var för kort för en bedömning, eller null.</summary>
     public ShortSession? LastTooShort { get; private set; }
@@ -152,6 +205,9 @@ public sealed class GameSessionTracker
         _misses = 0;
         _seen = 0;
         _samples.Clear();
+        _refreshHz = null;
+        _peakRam = -1;
+        _hogs = null;
         Log.Information("Spelsession börjar: {Game}", app.Name);
     }
 
@@ -178,12 +234,13 @@ public sealed class GameSessionTracker
             return null;
         }
         LastTooShort = null;
-        return Evaluate(game, start, end, samples, _gpuTempLimit(), _hybridGraphics);
+        return Evaluate(game, start, end, samples, _gpuTempLimit(), _hybridGraphics, new GameContext(_refreshHz, _hogs));
     }
+
 
     /// <summary>Bedömningen. Publik för att kunna testas direkt.</summary>
     public static GameSessionReport Evaluate(string game, DateTimeOffset start, DateTimeOffset end,
-        IReadOnlyList<GameSample> samples, double gpuTempLimit, bool hybridGraphics)
+        IReadOnlyList<GameSample> samples, double gpuTempLimit, bool hybridGraphics, GameContext? context = null)
     {
         static double? Avg(IEnumerable<double?> v)
         {
@@ -197,9 +254,11 @@ public sealed class GameSessionTracker
             return list.Count == 0 ? null : list.Max();
         }
 
+        // ---- Mätvärden ----
         // Grafikkortet räknas bara om det gick att läsa i större delen av sessionen.
         var gpuValues = samples.Where(s => s.GpuPercent.HasValue).Select(s => s.GpuPercent!.Value).ToList();
         double? gpu = gpuValues.Count >= samples.Count / 2 && gpuValues.Count > 0 ? gpuValues.Average() : null;
+        var gpuFullShare = gpuValues.Count == 0 ? 0 : gpuValues.Count(v => v >= 90) / (double)gpuValues.Count;
         var cpu = samples.Average(s => s.CpuPercent);
         var core = Avg(samples.Select(s => s.MaxCorePercent));
         var ram = samples.Max(s => s.MemoryPercent);
@@ -208,6 +267,23 @@ public sealed class GameSessionTracker
         var cpuTemp = Max(samples.Select(s => s.CpuTempC));
         var throttleKnown = samples.Count(s => s.GpuThermalThrottling.HasValue);
         var throttleShare = throttleKnown == 0 ? 0 : (double)samples.Count(s => s.GpuThermalThrottling == true) / throttleKnown;
+        var gameCores = Avg(samples.Select(s => s.GameCpuCores));
+        var gameRam = Max(samples.Select(s => s.GamePrivateBytes is { } b ? b / (1024.0 * 1024) : (double?)null));
+        var gameVram = Max(samples.Select(s => s.GameVramMb));
+        var gameGpu = Avg(samples.Select(s => s.GameGpuPercent));
+
+        // Bildrutor: räknas bara om mätaren svarade under större delen av sessionen.
+        var windows = samples.Where(s => s.Frames is { Frames: > 0, Seconds: > 0 }).Select(s => s.Frames!.Value).ToList();
+        var fpsKnown = windows.Count >= Math.Max(3, samples.Count / 2);
+        double? fps = fpsKnown ? windows.Sum(w => w.Frames) / windows.Sum(w => w.Seconds) : null;
+        double? low1 = fpsKnown ? Avg(windows.Select(w => w.Low1Fps)) : null;
+        int? hitches = fpsKnown ? windows.Sum(w => w.Hitches) : null;
+        var minutes = fpsKnown ? windows.Sum(w => w.Seconds) / 60 : 0;
+        var hitchesPerMinute = fpsKnown && minutes > 0 ? hitches!.Value / minutes : 0;
+
+        var refresh = context?.RefreshHz is > 0 ? context.RefreshHz : null;
+        var target = refresh ?? 60;
+        var smooth = fps is { } f && f >= target * 0.95;
 
         var r = new GameSessionReport
         {
@@ -222,12 +298,33 @@ public sealed class GameSessionTracker
             GpuTempMax = gpuTemp,
             CpuTempMax = cpuTemp,
             ThermalThrottleShare = throttleShare,
+            FpsAvg = fps,
+            FpsLow1 = low1,
+            Hitches = hitches,
+            RefreshHz = refresh,
+            GameCpuCores = gameCores,
+            GameRamMb = gameRam,
+            GameVramMb = gameVram,
+            GameGpuAvg = gameGpu,
         };
 
         var cpuBusy = (core ?? 0) >= 85 || cpu >= 85;
         var cpuCalm = (core ?? cpu) < 70 && cpu < 70;
+        var light = gpu is < 60 && cpu < 50;
+        // En kärna går för fullt men spelet gör inte mer än ungefär en kärnas arbete: spelet använder bara en kärna.
+        var singleCore = (core ?? 0) >= 85 && (gameCores is { } gc ? gc <= 1.6 : cpu < 35);
 
-        if (gpu is null)
+        // Inledning med bildfrekvensen, om den mättes.
+        var fpsSv = fps is { } a ? $"Du fick i snitt {a:0} bilder per sekund" + (refresh is { } h ? $" och skärmen visar {h} Hz" : "") + ". " : "";
+        var fpsEn = fps is { } b2 ? $"You got {b2:0} frames per second on average" + (refresh is { } h2 ? $" and the display shows {h2} Hz" : "") + ". " : "";
+        var loadSv = gpu is { } g1 ? $"Grafikkortet låg i snitt på {g1:0} % och processorn på {cpu:0} %." : $"Processorn låg i snitt på {cpu:0} %.";
+        var loadEn = gpu is { } g2 ? $"The graphics card averaged {g2:0} % and the processor {cpu:0} %." : $"The processor averaged {cpu:0} %.";
+
+        var singleCoreAdvice = L.T(
+            "Spelet använder i stort sett bara en processorkärna, och den gick för fullt. Det är normalt för äldre spel och många e-sportspel – det är inget fel och går inte att ändra med inställningar.",
+            "The game uses essentially one processor core, and it ran at full speed. That is normal for older games and many esports games – it is not a fault and cannot be changed with settings.");
+
+        if (gpu is null && !fpsKnown)
         {
             r.Verdict = GameVerdict.Undetermined;
             r.Title = L.T("Kunde inte avgöras", "Could not be determined");
@@ -235,11 +332,11 @@ public sealed class GameSessionTracker
                 "Grafikkortets belastning kunde inte läsas, så det går inte att säga om inställningarna kan höjas eller bör sänkas.",
                 "The graphics card load could not be read, so it is not possible to say whether the settings can be raised or should be lowered.");
         }
-        else if (hybridGraphics && gpu < 10)
+        else if (hybridGraphics && gpu is < 10 && !smooth)
         {
             r.Verdict = GameVerdict.Undetermined;
             r.Title = L.T("Spelet verkar använda den inbyggda grafiken", "The game seems to use the integrated graphics");
-            r.Summary = L.T(
+            r.Summary = L.T(fpsSv, fpsEn) + L.T(
                 "Det separata grafikkortet arbetade nästan inte alls. Spelet körs troligen på den svagare inbyggda grafiken.",
                 "The dedicated graphics card barely worked. The game is probably running on the weaker integrated graphics.");
             r.Advice.Add(L.T(
@@ -249,78 +346,172 @@ public sealed class GameSessionTracker
                 "Kontrollera att laddaren sitter i – vissa bärbara datorer stänger av grafikkortet på batteri.",
                 "Make sure the charger is connected – some laptops turn off the graphics card on battery."));
         }
-        else if (gpu >= 90)
+        else if (light && (smooth || (!fpsKnown && singleCore)))
+        {
+            // T.ex. CS 1.6: en kärna för fullt, allt annat nästan vilar – och spelet går mycket snabbt.
+            r.Verdict = GameVerdict.Light;
+            r.Title = L.T("Spelet är lätt för datorn", "The game is light for your PC");
+            r.Summary = L.T(fpsSv, fpsEn) + L.T(loadSv, loadEn) + " " + (fpsKnown
+                ? L.T("Datorn klarar spelet med god marginal.", "The PC handles the game with plenty of margin.")
+                : L.T("Om spelet flyter bra är allt i sin ordning.", "If the game runs smoothly, everything is fine."));
+            if (singleCore) r.Advice.Add(singleCoreAdvice);
+            if (fps is { } f1 && f1 >= target * 1.5)
+            {
+                r.Advice.Add(L.T(
+                    $"Du får långt fler bilder per sekund än skärmen kan visa. Spelar du tävlingsinriktat ger det något lägre fördröjning och kan behållas. Annars kan du sätta ett tak på {target} bilder per sekund i spelet (eller slå på V-Sync/G-Sync) – då blir datorn tystare och svalare.",
+                    $"You get far more frames per second than the display can show. If you play competitively it gives slightly lower latency and can be kept. Otherwise you can cap it at {target} frames per second in the game (or turn on V-Sync/G-Sync) – the PC then runs quieter and cooler."));
+            }
+            r.Advice.Add(L.T(
+                "Har spelet grafikinställningar kan du höja dem utan att det märks på flytet.",
+                "If the game has graphics settings, you can raise them without affecting smoothness."));
+        }
+        else if (gpu >= 90 || gpuFullShare >= 0.6)
         {
             r.Verdict = GameVerdict.GpuBound;
-            r.Title = L.T("Grafikkortet jobbar för fullt", "The graphics card is working at full capacity");
-            r.Summary = L.T(
-                $"Grafikkortet låg i snitt på {gpu:0} %. Det är grafikinställningarna som avgör hur mycket bilder per sekund du får.",
-                $"The graphics card averaged {gpu:0} %. The graphics settings decide how many frames per second you get.");
-            r.Advice.Add(L.T(
-                "Flyter spelet bra är allt i sin ordning – grafikkortet används fullt ut.",
-                "If the game runs smoothly, everything is fine – the graphics card is being fully used."));
-            r.Advice.Add(L.T(
-                "Hackar det eller vill du ha fler bilder per sekund: sänk det som belastar grafikkortet mest – upplösning eller renderingsskala, skuggor, kantutjämning, volymetriska effekter och ray tracing.",
-                "If it stutters or you want more frames per second: lower what loads the graphics card most – resolution or render scale, shadows, anti-aliasing, volumetric effects and ray tracing."));
-            r.Advice.Add(L.T(
-                "Har spelet DLSS, FSR eller XeSS: slå på det i läget Kvalitet eller Balanserad. Det ger ofta mycket högre bildfrekvens med nästan samma bild.",
-                "If the game has DLSS, FSR or XeSS: turn it on in Quality or Balanced mode. It often gives a much higher frame rate with almost the same image."));
+            if (smooth)
+            {
+                r.Title = L.T("Grafikkortet jobbar för fullt – och spelet flyter", "The graphics card works at full capacity – and the game runs smoothly");
+                r.Summary = L.T(fpsSv, fpsEn) + L.T(loadSv, loadEn);
+                r.Advice.Add(L.T(
+                    "Allt är i sin ordning: grafikkortet används fullt ut och du får minst så många bilder som skärmen visar.",
+                    "Everything is fine: the graphics card is fully used and you get at least as many frames as the display shows."));
+                r.Advice.Add(L.T(
+                    $"Vill du ha en tystare och svalare dator kan du sätta ett tak på {target} bilder per sekund i spelet.",
+                    $"For a quieter and cooler PC you can cap the game at {target} frames per second."));
+            }
+            else
+            {
+                r.Title = fpsKnown
+                    ? L.T("Grafikkortet räcker inte till med de här inställningarna", "The graphics card can't keep up with these settings")
+                    : L.T("Grafikkortet jobbar för fullt", "The graphics card is working at full capacity");
+                r.Summary = L.T(fpsSv, fpsEn) + L.T(loadSv, loadEn) + " " + L.T(
+                    "Det är grafikinställningarna som avgör hur många bilder per sekund du får.",
+                    "The graphics settings decide how many frames per second you get.");
+                if (!fpsKnown)
+                {
+                    r.Advice.Add(L.T(
+                        "Flyter spelet bra är allt i sin ordning – grafikkortet används fullt ut.",
+                        "If the game runs smoothly, everything is fine – the graphics card is being fully used."));
+                }
+                r.Advice.Add(L.T(
+                    "Vill du ha fler bilder per sekund: sänk det som belastar grafikkortet mest – upplösning eller renderingsskala, skuggor, kantutjämning, volymetriska effekter och ray tracing.",
+                    "For more frames per second: lower what loads the graphics card most – resolution or render scale, shadows, anti-aliasing, volumetric effects and ray tracing."));
+                r.Advice.Add(L.T(
+                    "Har spelet DLSS, FSR eller XeSS: slå på det i läget Kvalitet eller Balanserad. Det ger ofta mycket högre bildfrekvens med nästan samma bild.",
+                    "If the game has DLSS, FSR or XeSS: turn it on in Quality or Balanced mode. It often gives a much higher frame rate with almost the same image."));
+            }
         }
         else if (gpu < 75 && cpuBusy)
         {
-            r.Verdict = GameVerdict.CpuBound;
-            r.Title = L.T("Processorn är flaskhalsen", "The processor is the bottleneck");
-            r.Summary = L.T(
-                $"Grafikkortet låg bara på {gpu:0} % medan processorn arbetade hårt. Grafikkortet väntar på processorn.",
-                $"The graphics card was only at {gpu:0} % while the processor worked hard. The graphics card is waiting for the processor.");
-            r.Advice.Add(L.T(
-                "Du kan troligen höja grafikinställningar som upplösning, texturer och kantutjämning utan att tappa bilder per sekund.",
-                "You can probably raise graphics settings such as resolution, textures and anti-aliasing without losing frames per second."));
-            r.Advice.Add(L.T(
-                "Vill du ha fler bilder per sekund: sänk det som belastar processorn – siktavstånd, antal spelare eller figurer, fysik och folkmassor.",
-                "If you want more frames per second: lower what loads the processor – view distance, number of players or characters, physics and crowds."));
-            r.Advice.Add(L.T(
-                "Stäng program i bakgrunden (webbläsare, inspelning, chattprogram) medan du spelar.",
-                "Close programs in the background (browsers, recording, chat apps) while you play."));
+            if (smooth)
+            {
+                r.Verdict = GameVerdict.Balanced;
+                r.Title = L.T("Processorn sätter gränsen – men det räcker", "The processor sets the limit – but it is enough");
+                r.Summary = L.T(fpsSv, fpsEn) + L.T(loadSv, loadEn);
+                r.Advice.Add(singleCore ? singleCoreAdvice : L.T(
+                    "Inget behöver ändras: du får minst så många bilder som skärmen visar.",
+                    "Nothing needs to change: you get at least as many frames as the display shows."));
+                r.Advice.Add(L.T(
+                    "Grafikkortet har kapacitet över, så du kan höja grafikinställningar som upplösning, texturer och kantutjämning utan att tappa bilder per sekund.",
+                    "The graphics card has capacity to spare, so you can raise settings such as resolution, textures and anti-aliasing without losing frames per second."));
+            }
+            else
+            {
+                r.Verdict = GameVerdict.CpuBound;
+                r.Title = L.T("Processorn är flaskhalsen", "The processor is the bottleneck");
+                r.Summary = L.T(fpsSv, fpsEn) + L.T(
+                    $"Grafikkortet låg bara på {gpu:0} % medan processorn arbetade hårt. Grafikkortet väntar på processorn.",
+                    $"The graphics card was only at {gpu:0} % while the processor worked hard. The graphics card is waiting for the processor.");
+                if (singleCore)
+                {
+                    r.Advice.Add(L.T(
+                        "Spelet använder i stort sett bara en processorkärna, och den gick för fullt. Fler kärnor hjälper inte – det som avgör är hur snabb varje kärna är.",
+                        "The game uses essentially one processor core, and it ran at full speed. More cores do not help – what matters is how fast each core is."));
+                }
+                r.Advice.Add(L.T(
+                    "Du kan troligen höja grafikinställningar som upplösning, texturer och kantutjämning utan att tappa bilder per sekund.",
+                    "You can probably raise graphics settings such as resolution, textures and anti-aliasing without losing frames per second."));
+                r.Advice.Add(L.T(
+                    "Vill du ha fler bilder per sekund: sänk det som belastar processorn – siktavstånd, antal spelare eller figurer, fysik och folkmassor.",
+                    "If you want more frames per second: lower what loads the processor – view distance, number of players or characters, physics and crowds."));
+                r.Advice.Add(L.T(
+                    "Stäng program i bakgrunden (webbläsare, inspelning, chattprogram) medan du spelar.",
+                    "Close programs in the background (browsers, recording, chat apps) while you play."));
+            }
         }
         else if (gpu < 60 && cpuCalm)
         {
             r.Verdict = GameVerdict.Headroom;
-            r.Title = L.T("Datorn har kapacitet över", "Your PC has capacity to spare");
-            r.Summary = L.T(
-                $"Grafikkortet låg i snitt på {gpu:0} % och processorn hade också marginal.",
-                $"The graphics card averaged {gpu:0} % and the processor also had headroom.");
-            r.Advice.Add(L.T(
-                "Du kan troligen höja grafikinställningarna (t.ex. texturer, skuggor, kantutjämning eller upplösning) och få snyggare grafik utan att det hackar.",
-                "You can probably raise the graphics settings (e.g. textures, shadows, anti-aliasing or resolution) and get nicer graphics without stutter."));
-            r.Advice.Add(L.T(
-                "Har du ett tak för bilder per sekund eller V-Sync påslaget är det normalt att datorn inte går för fullt – det är tyst, svalt och energisnålt.",
-                "If you have a frame rate cap or V-Sync on, it is normal for the PC not to run at full load – it is quiet, cool and energy efficient."));
+            if (fpsKnown && !smooth)
+            {
+                r.Title = L.T("Datorn har kapacitet över – men bildfrekvensen är låg", "Your PC has capacity to spare – but the frame rate is low");
+                r.Summary = L.T(fpsSv, fpsEn) + L.T(loadSv, loadEn) + " " + L.T(
+                    "Varken processorn eller grafikkortet var fullt belastade, så något annat begränsar.",
+                    "Neither the processor nor the graphics card was fully loaded, so something else is limiting.");
+                r.Advice.Add(L.T(
+                    "Kontrollera i spelet om det finns ett tak för bilder per sekund eller om V-Sync är på med en lägre uppdateringsfrekvens än skärmen klarar.",
+                    "Check in the game whether there is a frame rate cap, or V-Sync on at a lower refresh rate than the display supports."));
+                r.Advice.Add(L.T(
+                    "Kontrollera att skärmen är inställd på sin högsta uppdateringsfrekvens (Inställningar → System → Skärm → Avancerad skärm).",
+                    "Check that the display is set to its highest refresh rate (Settings → System → Display → Advanced display)."));
+            }
+            else
+            {
+                r.Title = L.T("Datorn har kapacitet över", "Your PC has capacity to spare");
+                r.Summary = L.T(fpsSv, fpsEn) + L.T(loadSv, loadEn);
+                r.Advice.Add(L.T(
+                    "Du kan troligen höja grafikinställningarna (t.ex. texturer, skuggor, kantutjämning eller upplösning) och få snyggare grafik utan att det hackar.",
+                    "You can probably raise the graphics settings (e.g. textures, shadows, anti-aliasing or resolution) and get nicer graphics without stutter."));
+                r.Advice.Add(L.T(
+                    "Har du ett tak för bilder per sekund eller V-Sync påslaget är det normalt att datorn inte går för fullt – det är tyst, svalt och energisnålt.",
+                    "If you have a frame rate cap or V-Sync on, it is normal for the PC not to run at full load – it is quiet, cool and energy efficient."));
+            }
         }
         else
         {
             r.Verdict = GameVerdict.Balanced;
             r.Title = L.T("Bra balans", "Good balance");
-            r.Summary = L.T(
-                $"Grafikkortet låg i snitt på {gpu:0} % utan att processorn var en tydlig flaskhals.",
-                $"The graphics card averaged {gpu:0} % without the processor being a clear bottleneck.");
+            r.Summary = L.T(fpsSv, fpsEn) + L.T(loadSv, loadEn) + " " + L.T(
+                "Ingen del av datorn var en tydlig flaskhals.",
+                "No part of the PC was a clear bottleneck.");
             r.Advice.Add(L.T(
                 "Inställningarna passar datorn bra. Höj eller sänk i små steg efter smak.",
                 "The settings suit the PC well. Raise or lower them in small steps to taste."));
         }
 
-        // Tilläggsråd som gäller oavsett flaskhals.
+        // ---- Tilläggsråd som gäller oavsett flaskhals ----
+        if (fpsKnown && (hitchesPerMinute >= 6 || (low1 is { } l1 && fps is { } f2 && l1 < f2 * 0.5 && l1 < target * 0.8)))
+        {
+            r.Advice.Add(L.T(
+                $"Spelet hackade ibland ({hitches} tydliga hack, 1 % lägsta {low1:0} bilder per sekund). Vanliga orsaker: program i bakgrunden, fullt grafikminne, att spelet bygger upp sin shader-cache första gångerna, eller att spelet ligger på en mekanisk hårddisk.",
+                $"The game stuttered at times ({hitches} clear hitches, 1 % low {low1:0} frames per second). Common causes: background programs, full graphics memory, the game building its shader cache the first few times, or the game being on a mechanical hard drive."));
+        }
         if (vram >= 95)
         {
             r.Advice.Add(L.T(
                 $"Grafikminnet var fullt ({vram:0} %). Det ger ofta hack – sänk texturkvaliteten ett steg.",
                 $"The graphics memory was full ({vram:0} %). That often causes stutter – lower texture quality one step."));
         }
-        if (ram >= 90)
+
+        var hogs = (context?.MemoryHogs ?? Array.Empty<ProcessMemory>()).Where(h => h.PrivateBytes >= 500L * 1024 * 1024).ToList();
+        foreach (var hog in hogs) r.MemoryHogs.Add($"{hog.Name} {hog.PrivateBytes / (1024.0 * 1024 * 1024):0.0} GB");
+        if (ram >= 85)
         {
-            r.Advice.Add(L.T(
-                $"Arbetsminnet var nästan fullt ({ram:0} %). Stäng program i bakgrunden innan du spelar.",
-                $"System memory was almost full ({ram:0} %). Close background programs before you play."));
+            var gameSv = gameRam is { } gr ? $" Spelet självt använde {gr / 1024:0.0} GB." : "";
+            var gameEn = gameRam is { } gr2 ? $" The game itself used {gr2 / 1024:0.0} GB." : "";
+            if (hogs.Count > 0)
+            {
+                var list = string.Join(", ", r.MemoryHogs);
+                r.Advice.Add(L.T(
+                    $"Arbetsminnet var {ram:0} % fullt.{gameSv} Mest minne utöver spelet använde: {list}. Stäng det du inte behöver innan du spelar.",
+                    $"System memory was {ram:0} % full.{gameEn} Apart from the game, most memory was used by: {list}. Close what you don't need before you play."));
+            }
+            else if (ram >= 90)
+            {
+                r.Advice.Add(L.T(
+                    $"Arbetsminnet var nästan fullt ({ram:0} %).{gameSv} Stäng program i bakgrunden innan du spelar.",
+                    $"System memory was almost full ({ram:0} %).{gameEn} Close background programs before you play."));
+            }
         }
         if (throttleShare >= 0.2 || gpuTemp >= gpuTempLimit)
         {

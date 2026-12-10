@@ -9,6 +9,7 @@ using Serilog;
 using NightSight.App.Dialogs;
 using NightSight.App.Services;
 using NightSight.Core.Checks;
+using NightSight.Core.Fixes;
 using NightSight.Core.Monitoring;
 using NightSight.Core.Storage;
 
@@ -25,6 +26,7 @@ public sealed partial class MonitorViewModel : ObservableObject
         services.Monitor.SampleAdded += s => Application.Current?.Dispatcher.BeginInvoke(() => OnSample(s));
         services.Monitor.AlertRaised += _ => Application.Current?.Dispatcher.BeginInvoke(RefreshAlerts);
         services.Monitor.GameSessionEnded += _ => Application.Current?.Dispatcher.BeginInvoke(RefreshSessions);
+        LoadFpsStatus();
         services.Monitor.StateChanged += () => Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             IsEnabled = services.Monitor.IsRunning;
@@ -49,6 +51,75 @@ public sealed partial class MonitorViewModel : ObservableObject
     [ObservableProperty] private string _gameProgress = "";
     [ObservableProperty] private string? _tooShortText;
     [ObservableProperty] private bool _hasSessions;
+
+    // ---- FPS-mätning ----
+    [ObservableProperty] private FpsHelperStatus? _fpsStatus;
+    [ObservableProperty] private bool _fpsBusy;
+    [ObservableProperty] private string? _fpsMessage;
+
+    public bool FpsAvailable => FpsHelper.IsShipped;
+    public bool FpsNeedsApproval => FpsAvailable && FpsStatus is FpsHelperStatus.NotInstalled or FpsHelperStatus.Outdated;
+    public bool FpsReady => FpsAvailable && FpsStatus == FpsHelperStatus.Ready;
+
+    public string FpsApprovalText => FpsStatus == FpsHelperStatus.Outdated
+        ? L.T("FPS-mätaren har uppdaterats och behöver godkännas en gång till. Därefter startar den automatiskt igen när du spelar.",
+              "The FPS meter has been updated and needs to be approved once more. After that it starts automatically again when you play.")
+        : L.T("Mät bilder per sekund i spel, med 1 % lägsta och hack. Windows frågar om administratörsbehörighet en gång – sedan startar mätningen automatiskt när du spelar och stängs när du slutar, utan fler frågor.",
+              "Measure frames per second in games, with 1 % lows and stutter. Windows asks for administrator permission once – after that measuring starts automatically when you play and stops when you quit, with no further prompts.");
+
+    partial void OnFpsStatusChanged(FpsHelperStatus? value)
+    {
+        OnPropertyChanged(nameof(FpsNeedsApproval));
+        OnPropertyChanged(nameof(FpsReady));
+        OnPropertyChanged(nameof(FpsApprovalText));
+    }
+
+    private void LoadFpsStatus()
+    {
+        if (!FpsHelper.IsShipped) return;
+        Task.Run(() =>
+        {
+            var st = FpsHelper.Status;
+            Application.Current?.Dispatcher.BeginInvoke(() => FpsStatus = st);
+        });
+    }
+
+    [RelayCommand]
+    private Task EnableFps() => RunFpsHelper("install-fps");
+
+    [RelayCommand]
+    private Task DisableFps() => RunFpsHelper("remove-fps");
+
+    private async Task RunFpsHelper(string command)
+    {
+        if (FpsBusy) return;
+        FpsBusy = true;
+        FpsMessage = null;
+        try
+        {
+            var (outcome, result) = await new ElevatedRunner().RunAsync(command, Guid.NewGuid(), CancellationToken.None);
+            FpsStatus = await Task.Run(FpsHelper.Refresh);
+            FpsMessage = outcome switch
+            {
+                ElevationOutcome.Success => null,
+                ElevationOutcome.Cancelled => L.T("Godkännandet avbröts – inget ändrades.", "The approval was cancelled – nothing was changed."),
+                _ => result?.Message ?? L.T("Det gick inte. Försök igen, eller starta om datorn och försök sedan.", "It did not work. Try again, or restart the PC and then try."),
+            };
+            if (outcome == ElevationOutcome.Success && command == "install-fps" && _services.Monitor.Service?.CurrentGame is not null)
+            {
+                FpsHelper.EnsureRunning();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "FPS-mätaren kunde inte ändras");
+            FpsMessage = L.T("Det gick inte. Försök igen.", "It did not work. Try again.");
+        }
+        finally
+        {
+            FpsBusy = false;
+        }
+    }
 
     /// <summary>Uppdatera bara graferna när fönstret syns (sparar processorkraft).</summary>
     public bool IsVisible { get; set; }
@@ -417,6 +488,7 @@ public sealed class GameSessionItem
 
     public string VerdictText => Report.Verdict switch
     {
+        GameVerdict.Light => L.T("LÄTT FÖR DATORN", "LIGHT FOR THE PC"),
         GameVerdict.GpuBound => L.T("GRAFIKKORTET MAXAT", "GPU MAXED OUT"),
         GameVerdict.CpuBound => L.T("PROCESSORN BEGRÄNSAR", "CPU LIMITED"),
         GameVerdict.Headroom => L.T("KAPACITET ÖVER", "HEADROOM LEFT"),
@@ -427,7 +499,8 @@ public sealed class GameSessionItem
     /// <summary>Färg: grönt = kan höja, gult = gränsfall, magenta = sänk, grått = okänt.</summary>
     public string VerdictBrushKey => Report.Verdict switch
     {
-        GameVerdict.Headroom => "GreenBrush",
+        GameVerdict.Headroom or GameVerdict.Light => "GreenBrush",
+        GameVerdict.GpuBound when Smooth => "CyanBrush",
         GameVerdict.Balanced => "CyanBrush",
         GameVerdict.GpuBound => "AmberBrush",
         GameVerdict.CpuBound => "MagentaBrush",
@@ -437,13 +510,47 @@ public sealed class GameSessionItem
     public System.Windows.Media.Brush VerdictBrush =>
         (System.Windows.Media.Brush)Application.Current.Resources[VerdictBrushKey];
 
+    private bool Smooth => Report.FpsAvg is { } f && f >= (Report.RefreshHz ?? 60) * 0.95;
+
+    /// <summary>"287 FPS · 1 % lägsta 190 · 0 hack · skärm 144 Hz", null om FPS inte mättes.</summary>
+    public string? FpsLine
+    {
+        get
+        {
+            if (Report.FpsAvg is not { } fps) return null;
+            var parts = new List<string> { $"{fps:0} FPS" };
+            if (Report.FpsLow1 is { } low) parts.Add(L.T($"1 % lägsta {low:0}", $"1 % low {low:0}"));
+            if (Report.Hitches is { } h) parts.Add(L.T($"{h} hack", h == 1 ? "1 hitch" : $"{h} hitches"));
+            if (Report.RefreshHz is { } hz) parts.Add(L.T($"skärm {hz} Hz", $"display {hz} Hz"));
+            return string.Join("  ·  ", parts);
+        }
+    }
+
+    public bool HasFpsLine => FpsLine is not null;
+
+    /// <summary>Vad spelet självt använde.</summary>
+    public string? GameLine
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Report.GameCpuCores is { } c) parts.Add(L.T($"{c:0.0} kärnor", $"{c:0.0} cores"));
+            if (Report.GameGpuAvg is { } g) parts.Add($"GPU {g:0} %");
+            if (Report.GameRamMb is { } r) parts.Add($"RAM {r / 1024:0.0} GB");
+            if (Report.GameVramMb is { } v) parts.Add(L.T($"grafikminne {v / 1024:0.0} GB", $"VRAM {v / 1024:0.0} GB"));
+            return parts.Count == 0 ? null : L.T("Spelet självt: ", "The game itself: ") + string.Join("  ·  ", parts);
+        }
+    }
+
+    public bool HasGameLine => GameLine is not null;
+
     public string Stats
     {
         get
         {
             var parts = new List<string>
             {
-                L.T("GPU ", "GPU ") + (Report.GpuAvg is { } g ? $"{g:0} %" : "–"),
+                L.T("Hela datorn: GPU ", "Whole PC: GPU ") + (Report.GpuAvg is { } g ? $"{g:0} %" : "–"),
                 L.T("CPU ", "CPU ") + $"{Report.CpuAvg:0} %",
             };
             if (Report.MaxCoreAvg is { } c) parts.Add(L.T("Tyngsta kärnan ", "Busiest core ") + $"{c:0} %");

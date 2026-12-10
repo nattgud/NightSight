@@ -36,6 +36,12 @@ public sealed record ProcessMemory(int Pid, string Name, long PrivateBytes);
 
 public sealed record ProcessGpu(int Pid, string Name, double Percent);
 
+/// <summary>
+/// Spelprocessen för sig. <see cref="CpuCores"/> är hur många kärnors arbete spelet gjorde (1,0 = en kärna för fullt),
+/// null vid första mätningen.
+/// </summary>
+public sealed record GameProcessStats(double? CpuCores, long PrivateBytes, IReadOnlyList<ProcessMemory> TopOthers);
+
 public sealed record SensorSnapshot(
     double? CpuTempC,
     double? GpuTempC,
@@ -69,6 +75,12 @@ public interface IMonitorProbe
 
     /// <summary>Sant om processen har ett synligt fönster.</summary>
     bool HasVisibleWindow(int pid);
+
+    /// <summary>Spelprocessens egen belastning sedan förra anropet, plus de program som använder mest minne utöver spelet.</summary>
+    GameProcessStats? GameProcess(int pid) => null;
+
+    /// <summary>Grafikminne (MB) som processen använder, null om okänt.</summary>
+    double? ProcessVramMb(int pid) => null;
 }
 
 public interface ISensorReader : IDisposable

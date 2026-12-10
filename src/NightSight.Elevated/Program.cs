@@ -13,6 +13,8 @@ namespace NightSight.Elevated;
 /// Den tar bara emot två fasta kommandon, ett GUID och språket ("sv" eller "en"). Inga sökvägar eller andra argument accepteras.
 ///   clean-windows-temp   &lt;guid&gt;  – flyttar gamla, olåsta filer i C:\Windows\Temp till skyddad karantän
 ///   restore-windows-temp &lt;guid&gt;  – flyttar tillbaka dem
+///   install-fps          &lt;guid&gt;  – installerar FPS-mätaren i %ProgramFiles%\NightSight och dess schemalagda uppgift
+///   remove-fps           &lt;guid&gt;  – tar bort dem
 /// </summary>
 internal static class Program
 {
@@ -59,6 +61,18 @@ internal static class Program
                         Files = restored,
                         Message = skipped > 0 ? L.T($"{restored} filer återställdes, {skipped} hoppades över.", $"{restored} files were restored, {skipped} were skipped.") : L.T($"{restored} filer återställdes.", $"{restored} files were restored."),
                     });
+                    return 0;
+                }
+                case "install-fps":
+                {
+                    FpsInstaller.Install();
+                    WriteResult(opDir, new ElevatedResult { Success = true, Message = L.T("FPS-mätningen är aktiverad.", "FPS measurement is enabled.") });
+                    return 0;
+                }
+                case "remove-fps":
+                {
+                    FpsInstaller.Remove();
+                    WriteResult(opDir, new ElevatedResult { Success = true, Message = L.T("FPS-mätningen är avstängd.", "FPS measurement is turned off.") });
                     return 0;
                 }
                 default:

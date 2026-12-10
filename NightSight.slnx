@@ -3,6 +3,7 @@
     <Project Path="src/NightSight.App/NightSight.App.csproj" />
     <Project Path="src/NightSight.Core/NightSight.Core.csproj" />
     <Project Path="src/NightSight.Elevated/NightSight.Elevated.csproj" />
+    <Project Path="src/NightSight.Fps/NightSight.Fps.csproj" />
     <Project Path="src/NightSight.Updater/NightSight.Updater.csproj" />
   </Folder>
   <Folder Name="/tests/">
