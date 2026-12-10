@@ -1,0 +1,49 @@
+<UserControl x:Class="NightSight.App.Views.NetworkView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NightSight.App.Controls">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="1100">
+            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// NÄTVERKSTEST', En='// NETWORK TEST'}" />
+            <TextBlock Style="{StaticResource H1}" Margin="0,6,0,0" Text="{c:T Sv='Hur mår uppkopplingen?', En='How is the connection doing?'}" />
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="720" HorizontalAlignment="Left"
+                       Text="{c:T Sv='Testerna körs bara när du startar dem själv. Inga andra nätverksanrop görs, förutom NightSights egen kontroll av uppdateringar.', En='The tests only run when you start them yourself. No other network calls are made, apart from NightSight\'s own update check.'}" />
+
+            <c:ChamferBorder Style="{StaticResource Card}" Margin="0,22,0,0" Padding="26,22">
+                <StackPanel>
+                    <Grid>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H3}" Text="{c:T Sv='Ping, jitter och paketförlust', En='Ping, jitter and packet loss'}" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                       Text="{c:T Sv='Skickar 40 små pingar till en server på internet och mäter svarstid, variation och förlorade paket. Tar ungefär 15 sekunder.', En='Sends 40 small pings to a server on the internet and measures response time, variation and lost packets. Takes about 15 seconds.'}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{c:T Sv='STARTA PINGTEST', En='START PING TEST'}"
+                                Command="{Binding RunPingCommand}" IsEnabled="{Binding PingRunning, Converter={StaticResource Not}}" />
+                    </Grid>
+                    <ProgressBar Style="{StaticResource NeonProgress}" Margin="0,16,0,0" IsIndeterminate="True"
+                                 Visibility="{Binding PingRunning, Converter={StaticResource Visible}}" />
+                </StackPanel>
+            </c:ChamferBorder>
+            <ContentControl Margin="0,12,0,0" Content="{Binding PingResult}" Focusable="False" />
+
+            <c:ChamferBorder Style="{StaticResource Card}" Margin="0,16,0,0" Padding="26,22">
+                <StackPanel>
+                    <Grid>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H3}" Text="{c:T Sv='Bufferbloat (fördröjning under belastning)', En='Bufferbloat (latency under load)'}" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                       Text="{c:T Sv='Mäter hur mycket pingen stiger när linjen är fullt belastad – det som gör att spel laggar när någon annan laddar ner. Tar ungefär en halv minut.', En='Measures how much the ping rises when the line is fully loaded – what makes games lag when someone else is downloading. Takes about half a minute.'}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{c:T Sv='STARTA TEST', En='START TEST'}"
+                                Command="{Binding RunBloatCommand}" IsEnabled="{Binding BloatRunning, Converter={StaticResource Not}}" />
+                    </Grid>
+                    <StackPanel Margin="0,16,0,0" Visibility="{Binding BloatRunning, Converter={StaticResource Visible}}">
+                        <ProgressBar Style="{StaticResource NeonProgress}" IsIndeterminate="True" />
+                        <TextBlock Style="{StaticResource Mono}" Margin="0,8,0,0" Foreground="{StaticResource CyanBrush}" Text="{Binding BloatProgress}" />
+                    </StackPanel>
+                </StackPanel>
+            </c:ChamferBorder>
+            <ContentControl Margin="0,12,0,0" Content="{Binding BloatResult}" Focusable="False" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

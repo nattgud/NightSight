@@ -1,0 +1,86 @@
+namespace NightSight.Core.Monitoring;
+
+/// <summary>Ett mätvärde för graferna (sparas var 10:e sekund, senaste timmen).</summary>
+public sealed record MonitorSample(
+    DateTimeOffset Time,
+    double CpuPercent,
+    double MemoryPercent,
+    double? GpuPercent,
+    double? CpuTempC,
+    double? GpuTempC);
+
+public enum AlertKind
+{
+    HighCpu,
+    MemoryLeak,
+    GpuWhenIdle,
+    CpuTemperature,
+    GpuTemperature,
+    EventLog,
+    GameSession,
+    Security,
+}
+
+public sealed record MonitorAlert(
+    string Key,
+    AlertKind Kind,
+    string Title,
+    string Message,
+    IReadOnlyList<string> Steps,
+    DateTimeOffset Time);
+
+/// <summary>Processorbelastning per process, i procent av hela datorns kapacitet.</summary>
+public sealed record ProcessCpu(int Pid, string Name, double Percent);
+
+public sealed record ProcessMemory(int Pid, string Name, long PrivateBytes);
+
+public sealed record ProcessGpu(int Pid, string Name, double Percent);
+
+public sealed record SensorSnapshot(
+    double? CpuTempC,
+    double? GpuTempC,
+    double? GpuLoadPercent,
+    bool? GpuThermalThrottling,
+    double? VramUsedMb = null,
+    double? VramTotalMb = null)
+{
+    public static readonly SensorSnapshot Empty = new(null, null, null, null);
+}
+
+/// <summary>Systemdata för övervakningen. Separat gränssnitt så att logiken kan testas.</summary>
+public interface IMonitorProbe
+{
+    /// <summary>Total processorbelastning sedan förra anropet (0–100).</summary>
+    double TotalCpuPercent();
+
+    /// <summary>Den hårdast belastade kärnan sedan förra anropet (0–100), null om okänt.</summary>
+    double? MaxCoreCpuPercent();
+
+    /// <summary>Andel använt RAM (0–100).</summary>
+    double MemoryLoadPercent();
+
+    /// <summary>Processorbelastning per process sedan förra anropet.</summary>
+    IReadOnlyList<ProcessCpu> ProcessCpu();
+
+    IReadOnlyList<ProcessMemory> ProcessMemory();
+
+    /// <summary>Grafikkortsbelastning per process sedan förra anropet. Tom om räknarna saknas.</summary>
+    IReadOnlyList<ProcessGpu> ProcessGpu();
+
+    /// <summary>Sant om processen har ett synligt fönster.</summary>
+    bool HasVisibleWindow(int pid);
+}
+
+public interface ISensorReader : IDisposable
+{
+    SensorSnapshot Read();
+
+    /// <summary>
+    /// Fläktar och pumpar. Läses bara när användaren tittar på dem (det kostar lite mer än vanliga läsningen).
+    /// Tom lista om datorn inte rapporterar några fläktar.
+    /// </summary>
+    IReadOnlyList<NightSight.Core.Platform.FanReading> ReadFans() => Array.Empty<NightSight.Core.Platform.FanReading>();
+
+    /// <summary>Klockfrekvenser per processor/grafikkort (MHz) från LibreHardwareMonitor, för icke-NVIDIA-kort.</summary>
+    IReadOnlyList<(string Device, string Name, double Mhz)> ReadClocks() => Array.Empty<(string, string, double)>();
+}

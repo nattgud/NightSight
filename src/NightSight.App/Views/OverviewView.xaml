@@ -1,0 +1,120 @@
+<UserControl x:Class="NightSight.App.Views.OverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NightSight.App.Controls">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="1100">
+            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// ÖVERSIKT', En='// OVERVIEW'}" />
+            <TextBlock Style="{StaticResource H1}" Margin="0,6,0,0" Text="{c:T Sv='Är datorn redo för spel?', En='Is the PC ready for gaming?'}" />
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="680" HorizontalAlignment="Left"
+                       Text="{c:T Sv='NightSight går igenom hårdvara, inställningar, drivrutiner, lagring, nätverk och säkerhet – och förklarar på vanlig svenska vad som kan bli bättre. Ingenting ändras utan att du godkänner det.', En='NightSight goes through hardware, settings, drivers, storage, network and security – and explains in plain language what can be improved. Nothing is changed without your approval.'}" />
+
+            <!-- Banner (t.ex. "Uppdaterad till version X") -->
+            <c:ChamferBorder Style="{StaticResource Card}" Margin="0,20,0,0" Padding="18,12" Cut="10" Accent="{StaticResource CyanBrush}"
+                             Visibility="{Binding Banner, Converter={StaticResource Visible}}">
+                <Grid>
+                    <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="{Binding Banner}" />
+                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Content="{c:T Sv='Stäng', En='Close'}" Command="{Binding DismissBannerCommand}" />
+                </Grid>
+            </c:ChamferBorder>
+
+            <!-- Analyskortet -->
+            <c:ChamferBorder Style="{StaticResource Card}" Margin="0,22,0,0" Padding="30,26" Cut="18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='DIAGNOS', En='DIAGNOSIS'}" />
+                        <TextBlock Margin="0,6,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource H2}">
+                                    <Setter Property="Text" Value="Ingen analys gjord ännu" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasResults}" Value="True">
+                                            <Setter Property="Text" Value="Analysen är klar" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Analysis.IsRunning}" Value="True">
+                                            <Setter Property="Text" Value="Analyserar datorn…" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Mono}" Margin="0,8,0,0" Foreground="{StaticResource MutedBrush}"
+                                   Text="{Binding Analysis.LastRun, StringFormat='Senast: {0:yyyy-MM-dd HH:mm}'}"
+                                   Visibility="{Binding Analysis.LastRun, Converter={StaticResource Visible}}" />
+                        <StackPanel Margin="0,16,0,0" Visibility="{Binding Analysis.IsRunning, Converter={StaticResource Visible}}">
+                            <ProgressBar Style="{StaticResource NeonProgress}" Value="{Binding Analysis.Progress}" Maximum="100" />
+                            <TextBlock Style="{StaticResource Mono}" Margin="0,8,0,0" Foreground="{StaticResource CyanBrush}" Text="{Binding Analysis.CurrentText}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Margin="30,0,0,0" VerticalAlignment="Center"
+                            Padding="34,16" FontSize="14" Content="{c:T Sv='ANALYSERA DATORN', En='ANALYZE THE PC'}" Command="{Binding AnalyzeCommand}"
+                            IsEnabled="{Binding Analysis.IsRunning, Converter={StaticResource Not}}" />
+                </Grid>
+            </c:ChamferBorder>
+
+            <!-- Siffror -->
+            <UniformGrid Columns="4" Margin="0,16,0,0" Visibility="{Binding HasResults, Converter={StaticResource Visible}}">
+                <c:ChamferBorder Style="{StaticResource Card}" Margin="0,0,8,0" Accent="{StaticResource MagentaBrush}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Eyebrow}" Foreground="{StaticResource MagentaBrush}" Text="{c:T Sv='PROBLEM', En='PROBLEMS'}" />
+                        <TextBlock Style="{StaticResource BigNumber}" Text="{Binding Problems}" />
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Card}" Margin="4,0" Accent="{StaticResource AmberBrush}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Eyebrow}" Foreground="{StaticResource AmberBrush}" Text="{c:T Sv='FÖRBÄTTRINGAR', En='IMPROVEMENTS'}" />
+                        <TextBlock Style="{StaticResource BigNumber}" Text="{Binding Improvements}" />
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Card}" Margin="4,0" Accent="{StaticResource GreenBrush}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Eyebrow}" Foreground="{StaticResource GreenBrush}" Text="OK" />
+                        <TextBlock Style="{StaticResource BigNumber}" Text="{Binding OkCount}" />
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Style="{StaticResource Card}" Margin="8,0,0,0" Accent="{StaticResource SlateBrush}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Eyebrow}" Foreground="{StaticResource SlateBrush}" Text="{c:T Sv='KUNDE INTE AVGÖRAS', En='UNDETERMINED'}" />
+                        <TextBlock Style="{StaticResource BigNumber}" Text="{Binding Unknown}" />
+                    </StackPanel>
+                </c:ChamferBorder>
+            </UniformGrid>
+
+            <Grid Margin="0,26,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="300" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// VIKTIGAST ATT TITTA PÅ', En='// MOST IMPORTANT TO LOOK AT'}" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Content="{c:T Sv='Visa alla fynd →', En='Show all findings →'}" Command="{Binding ShowFindingsCommand}"
+                                Visibility="{Binding HasResults, Converter={StaticResource Visible}}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Top}" />
+                    <c:ChamferBorder Style="{StaticResource InsetCard}" Padding="18,16" Visibility="{Binding AllClear, Converter={StaticResource Visible}}">
+                        <TextBlock Style="{StaticResource Muted}" Text="{c:T Sv='Inga problem eller förbättringar hittades. Snyggt!', En='No problems or improvements were found. Nice!'}" />
+                    </c:ChamferBorder>
+                    <TextBlock Style="{StaticResource Muted}" Text="{c:T Sv='Klicka på Analysera datorn för att komma igång. Det tar oftast under en halv minut.', En='Click Analyze the PC to get started. It usually takes less than half a minute.'}"
+                               Visibility="{Binding HasResults, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+                </StackPanel>
+
+                <c:ChamferBorder Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// DATORN', En='// THE PC'}" />
+                        <TextBlock Style="{StaticResource H3}" Margin="0,10,0,0" Text="{Binding MachineText}" />
+                        <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,12" />
+                        <TextBlock Style="{StaticResource Eyebrow}" Foreground="{StaticResource MutedBrush}" Text="{c:T Sv='GRAFIK', En='GRAPHICS'}" />
+                        <TextBlock Style="{StaticResource Mono}" Margin="0,6,0,0" Text="{Binding GpuText}" />
+                    </StackPanel>
+                </c:ChamferBorder>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

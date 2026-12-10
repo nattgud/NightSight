@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\nightsight.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>NightSight.App.Program</StartupObject>
+    <AssemblyName>NightSight.App</AssemblyName>
+    <RootNamespace>NightSight.App</RootNamespace>
+    <Product>NightSight</Product>
+    <AssemblyTitle>NightSight</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NightSight.Core\NightSight.Core.csproj" />
+    <ProjectReference Include="..\NightSight.Updater\NightSight.Updater.csproj" />
+    <ProjectReference Include="..\NightSight.Elevated\NightSight.Elevated.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\nightsight.ico" />
+    <Resource Include="Assets\nightsight.png" />
+  </ItemGroup>
+</Project>

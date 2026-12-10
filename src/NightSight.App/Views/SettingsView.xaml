@@ -1,0 +1,188 @@
+<UserControl x:Class="NightSight.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NightSight.App.Controls">
+    <UserControl.Resources>
+        <Style x:Key="Row" TargetType="Grid">
+            <Setter Property="Margin" Value="0,0,0,14" />
+        </Style>
+        <Style x:Key="Num" TargetType="TextBox" BasedOn="{StaticResource FieldBox}">
+            <Setter Property="Width" Value="90" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+        </Style>
+        <Style x:Key="Lbl" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,14,0" />
+        </Style>
+        <Style x:Key="Unit" TargetType="TextBlock" BasedOn="{StaticResource Mono}">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="10,0,0,0" />
+            <Setter Property="Width" Value="60" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="1100">
+            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// INSTÄLLNINGAR', En='// SETTINGS'}" />
+            <Grid Margin="0,6,0,0">
+                <TextBlock Style="{StaticResource H1}" Text="{c:T Sv='Inställningar', En='Settings'}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Mono}" Foreground="{StaticResource GreenBrush}" VerticalAlignment="Center" Margin="0,0,16,0" Text="{Binding SaveStatus}" />
+                    <Button Style="{StaticResource GhostButton}" Margin="0,0,10,0" Content="{c:T Sv='STANDARDVÄRDEN', En='DEFAULTS'}" Command="{Binding ResetDefaultsCommand}" />
+                    <Button Style="{StaticResource PrimaryButton}" Content="{c:T Sv='SPARA', En='SAVE'}" Command="{Binding SaveCommand}" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Margin="0,22,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <c:ChamferBorder Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// ALLMÄNT', En='// GENERAL'}" Margin="0,0,0,16" />
+                            <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding StartWithWindows}" Content="{c:T Sv='Starta NightSight när Windows startar', En='Start NightSight when Windows starts'}" />
+                            <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding MonitorEnabled}" Content="{c:T Sv='Övervakning i bakgrunden', En='Background monitoring'}" />
+                            <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding Notifications}" Content="{c:T Sv='Visa aviseringar', En='Show notifications'}" />
+                            <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding GameSessionReports}" Content="{c:T Sv='Analysera belastningen när jag spelar', En='Analyze the load while I play'}" />
+                            <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,4" IsChecked="{Binding EventLogAlerts}" Content="{c:T Sv='Varna för allvarliga fel i händelseloggen', En='Warn about serious errors in the event log'}" />
+                            <StackPanel Visibility="{Binding IsLaptop, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding LaptopHighPerformance}" Content="{c:T Sv='Tillåt Hög prestanda när laddaren sitter i', En='Allow High performance when the charger is connected'}" />
+                                <TextBlock Style="{StaticResource Muted}" Margin="54,4,0,0" FontSize="12"
+                                           Text="{c:T Sv='Gäller bärbara datorer. När laddaren dras ur återställs det tidigare energischemat automatiskt.', En='Applies to laptops. When the charger is unplugged, the previous power plan is restored automatically.'}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </c:ChamferBorder>
+
+                    <c:ChamferBorder Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// SPRÅK', En='// LANGUAGE'}" Margin="0,0,0,12" />
+                            <ComboBox ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}" Width="220" HorizontalAlignment="Left" />
+                            <StackPanel Visibility="{Binding LanguageChanged, Converter={StaticResource Visible}}" Margin="0,12,0,0">
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12"
+                                           Text="{c:T Sv='Språket byts när NightSight startas om. / The language changes when NightSight restarts.', En='The language changes when NightSight restarts. / Språket byts när NightSight startas om.'}" />
+                                <Button Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" HorizontalAlignment="Left" Command="{Binding RestartNowCommand}"
+                                        Content="{c:T Sv='STARTA OM NU', En='RESTART NOW'}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </c:ChamferBorder>
+
+                    <c:ChamferBorder Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// ANALYSENS GRÄNSER', En='// ANALYSIS LIMITS'}" Margin="0,0,0,16" />
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Varna när disken är fylld till', En='Warn when the disk is filled to'}" />
+                                <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding DiskWarning, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="%" />
+                            </Grid>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Problem när disken är fylld till', En='Problem when the disk is filled to'}" />
+                                <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding DiskProblem, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="%" />
+                            </Grid>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Grafikdrivrutinen räknas som gammal efter', En='The graphics driver counts as old after'}" />
+                                <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding DriverAgeDays, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="{c:T Sv='dagar', En='days'}" />
+                            </Grid>
+                            <Grid Style="{StaticResource Row}" Margin="0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Föreslå omstart efter', En='Suggest a restart after'}" />
+                                <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding UptimeDays, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="{c:T Sv='dagar', En='days'}" />
+                            </Grid>
+                        </StackPanel>
+                    </c:ChamferBorder>
+
+                    <c:ChamferBorder Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// OM NIGHTSIGHT', En='// ABOUT NIGHTSIGHT'}" Margin="0,0,0,12" />
+                            <TextBlock Style="{StaticResource Mono}">
+                                <Run Text="{c:T Sv='Version ', En='Version '}" Foreground="{StaticResource MutedBrush}" /><Run Text="{Binding Version, Mode=OneWay}" Foreground="{StaticResource CyanBrush}" />
+                            </TextBlock>
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <Button Style="{StaticResource NeonButton}" Content="{c:T Sv='SÖK EFTER UPPDATERINGAR', En='CHECK FOR UPDATES'}" Command="{Binding CheckUpdatesCommand}"
+                                        IsEnabled="{Binding CheckingUpdates, Converter={StaticResource Not}}" />
+                                <Button Style="{StaticResource LinkButton}" Margin="18,0,0,0" VerticalAlignment="Center" Content="{c:T Sv='Öppna loggmappen', En='Open the log folder'}" Command="{Binding OpenLogsCommand}" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,0" Text="{Binding UpdateStatus}"
+                                       Visibility="{Binding UpdateStatus, Converter={StaticResource Visible}}" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,0" FontSize="12"
+                                       Text="{c:T Sv='Den här kopian är inte installerad, så automatiska uppdateringar är avstängda.', En='This copy is not installed, so automatic updates are turned off.'}"
+                                       Visibility="{Binding UpdatesAvailableHere, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+                        </StackPanel>
+                    </c:ChamferBorder>
+                </StackPanel>
+
+                <c:ChamferBorder Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// ÖVERVAKNINGENS GRÄNSER', En='// MONITORING LIMITS'}" Margin="0,0,0,16" />
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Datorn räknas som i vila efter', En='The PC counts as idle after'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding IdleMinutes, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="min" />
+                        </Grid>
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Program som använder processorn över', En='Programs using the processor above'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding CpuThreshold, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="%" />
+                        </Grid>
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='… i minst', En='… for at least'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding CpuMinutes, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="min" />
+                        </Grid>
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Minnesläcka: program som växer mer än', En='Memory leak: programs growing more than'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding LeakMbPerHour, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="MB/h" />
+                        </Grid>
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='… och använder mer än', En='… and using more than'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding RamHighGb, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="GB" />
+                        </Grid>
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Grafikkortet arbetar i vila över', En='The graphics card working while idle above'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding GpuIdleThreshold, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="%" />
+                        </Grid>
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='… i minst', En='… for at least'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding GpuIdleMinutes, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="min" />
+                        </Grid>
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Processorn för varm över', En='Processor too hot above'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding CpuTemp, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="°C" />
+                        </Grid>
+                        <Grid Style="{StaticResource Row}" Margin="0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Lbl}" Text="{c:T Sv='Grafikkortet för varmt över', En='Graphics card too hot above'}" />
+                            <TextBox Grid.Column="1" Style="{StaticResource Num}" Text="{Binding GpuTemp, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource Unit}" Text="°C" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,0" FontSize="12"
+                                   Text="{c:T Sv='Värden utanför rimliga gränser justeras automatiskt när du sparar.', En='Values outside reasonable limits are adjusted automatically when you save.'}" />
+                    </StackPanel>
+                </c:ChamferBorder>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

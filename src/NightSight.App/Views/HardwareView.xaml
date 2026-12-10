@@ -1,0 +1,97 @@
+<UserControl x:Class="NightSight.App.Views.HardwareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NightSight.App.Controls">
+    <UserControl.Resources>
+        <DataTemplate x:Key="RowTemplate">
+            <Grid Margin="0,0,0,7">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource Muted}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" Margin="0,0,14,0" />
+                <TextBlock Grid.Column="1" Style="{StaticResource Mono}" Text="{Binding Value}" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="1100">
+            <Grid>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// HÅRDVARA', En='// HARDWARE'}" />
+                    <TextBlock Style="{StaticResource H1}" Margin="0,6,0,0" Text="{c:T Sv='Vad sitter i datorn?', En='What is inside the PC?'}" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="720" HorizontalAlignment="Left"
+                               Text="{c:T Sv='Läses bara när du öppnar sidan. Fläktar och klockfrekvenser uppdateras var 3:e sekund medan sidan är öppen.', En='Only read when you open this page. Fans and clock speeds update every 3 seconds while the page is open.'}" />
+                </StackPanel>
+                <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Content="{c:T Sv='LÄS IN IGEN', En='RELOAD'}"
+                        Command="{Binding ReloadCommand}" />
+            </Grid>
+            <ProgressBar Style="{StaticResource NeonProgress}" Margin="0,16,0,0" IsIndeterminate="True"
+                         Visibility="{Binding Loading, Converter={StaticResource Visible}}" />
+
+            <Grid Margin="0,22,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <c:ChamferBorder Style="{StaticResource Card}" Padding="22,18">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// FLÄKTAR · LIVE', En='// FANS · LIVE'}" Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding Fans}" ItemTemplate="{StaticResource RowTemplate}" />
+                        <StackPanel Visibility="{Binding NoFans, Converter={StaticResource Visible}}">
+                            <TextBlock Style="{StaticResource Muted}" Visibility="{Binding HasFanApps, Converter={StaticResource Visible}}"
+                                       Text="{c:T Sv='Kunde inte läsas. Din dator rapporterar inte fläktarna till Windows – de visas och styrs i tillverkarens program:', En='Could not be read. Your PC does not report its fans to Windows – they are shown and controlled in the maker\'s program:'}" />
+                            <TextBlock Style="{StaticResource Muted}" Visibility="{Binding HasFanApps, Converter={StaticResource Visible}, ConverterParameter=invert}"
+                                       Text="{c:T Sv='Kunde inte läsas. Många bärbara datorer och vissa moderkort rapporterar inte fläktarna till Windows. De visas då bara i tillverkarens eget program (t.ex. Armoury Crate, MSI Center eller Lenovo Vantage), som går att hämta från tillverkarens supportsida.', En='Could not be read. Many laptops and some motherboards do not report their fans to Windows. They are then only shown in the maker\'s own program (e.g. Armoury Crate, MSI Center or Lenovo Vantage), which you can get from the maker\'s support page.'}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding FanApps}" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource ChipButton}" Margin="0,0,8,8" Content="{Binding Label}" CommandParameter="{Binding Target}"
+                                            Command="{Binding DataContext.OpenAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </c:ChamferBorder>
+                <c:ChamferBorder Grid.Column="2" Style="{StaticResource Card}" Padding="22,18">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// KLOCKFREKVENSER · LIVE', En='// CLOCK SPEEDS · LIVE'}" Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding Clocks}" ItemTemplate="{StaticResource RowTemplate}" />
+                    </StackPanel>
+                </c:ChamferBorder>
+            </Grid>
+
+            <c:ChamferBorder Style="{StaticResource Card}" Padding="22,18" Margin="0,0,0,16" Visibility="{Binding HasHardwareApps, Converter={StaticResource Visible}}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// DINA HÅRDVARUPROGRAM', En='// YOUR HARDWARE PROGRAMS'}" />
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" Text="{c:T Sv='Installerade program från tillverkarna av din hårdvara. NightSight öppnar dem bara – inget ändras.', En='Installed programs from the makers of your hardware. NightSight only opens them – nothing is changed.'}" />
+                    <ItemsControl ItemsSource="{Binding HardwareApps}" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource ChipButton}" Margin="0,0,8,8" Content="{Binding Label}" CommandParameter="{Binding Target}"
+                                            Command="{Binding DataContext.OpenAppCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                </StackPanel>
+            </c:ChamferBorder>
+
+            <ItemsControl ItemsSource="{Binding Sections}" Margin="0,4,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <c:ChamferBorder Style="{StaticResource Card}" Padding="22,18" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Eyebrow}" Text="{Binding Title, StringFormat='// {0}'}" Margin="0,0,0,12" />
+                                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RowTemplate}" />
+                            </StackPanel>
+                        </c:ChamferBorder>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

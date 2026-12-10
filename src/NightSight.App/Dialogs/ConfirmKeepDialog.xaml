@@ -1,0 +1,36 @@
+<Window x:Class="NightSight.App.Dialogs.ConfirmKeepDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:c="clr-namespace:NightSight.App.Controls"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource DialogWindow}" Title="{c:T Sv='Behåll inställningen?', En='Keep the setting?'}" Topmost="True"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="3" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Rectangle Fill="{StaticResource AccentLine}" />
+        <Grid Grid.Row="1" Margin="28,24,28,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// BEKRÄFTA ÄNDRINGEN', En='// CONFIRM THE CHANGE'}" />
+                <TextBlock Style="{StaticResource H2}" Margin="0,6,0,12" Text="{c:T Sv='Ser bilden bra ut?', En='Does the picture look right?'}" />
+                <TextBlock x:Name="BodyText" Style="{StaticResource Body}" />
+                <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,0"
+                           Text="{c:T Sv='Om du inte svarar återställs den tidigare inställningen automatiskt.', En='If you do not answer, the previous setting is restored automatically.'}" />
+            </StackPanel>
+            <TextBlock x:Name="Countdown" Grid.Column="1" Margin="24,8,0,0" VerticalAlignment="Top"
+                       FontFamily="{StaticResource HeadFont}" FontWeight="Light" FontSize="64"
+                       Foreground="{StaticResource CyanBrush}" Effect="{StaticResource SoftGlow}" Text="15" />
+        </Grid>
+        <ProgressBar x:Name="Bar" Grid.Row="2" Margin="28,20,28,0" Style="{StaticResource NeonProgress}" Maximum="1" Value="1" />
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="28,20,28,24">
+            <Button Style="{StaticResource GhostButton}" Content="{c:T Sv='ÅTERSTÄLL', En='REVERT'}" Margin="0,0,10,0" IsCancel="True" Click="Revert_Click" />
+            <Button Style="{StaticResource PrimaryButton}" Content="{c:T Sv='BEHÅLL', En='KEEP'}" Click="Keep_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

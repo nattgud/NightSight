@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version from tag
+        id: v
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Bad tag: ${{ github.ref_name }}" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: dotnet test NightSight.slnx -c Release
+
+      - name: Publish (self-contained)
+        run: dotnet publish src/NightSight.App/NightSight.App.csproj -c Release -r win-x64 --self-contained true -p:Version=${{ steps.v.outputs.version }} -o publish
+
+      - name: Check helper is included
+        shell: pwsh
+        run: if (-not (Test-Path publish/NightSight.Elevated.exe)) { throw "NightSight.Elevated.exe is missing from the publish folder" }
+
+      - name: Release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $v = "${{ steps.v.outputs.version }}"
+          $notes = "NightSight $v"
+          if (Test-Path CHANGELOG.md) {
+            $text = Get-Content CHANGELOG.md -Raw
+            $m = [regex]::Match($text, "(?ms)^## \[?$([regex]::Escape($v))\]?[^\n]*\n(.*?)(?=^## |\z)")
+            if ($m.Success) { $notes = $m.Groups[1].Value.Trim() }
+          }
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+
+      - name: Install vpk
+        shell: pwsh
+        run: |
+          $ver = (Select-Xml -Path src/NightSight.Updater/NightSight.Updater.csproj -XPath "//PackageReference[@Include='Velopack']").Node.Version
+          dotnet tool install -g vpk --version $ver
+
+      - name: Download previous release (for delta packages)
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} -o releases
+        continue-on-error: true
+
+      - name: Pack
+        run: vpk pack -u NightSight -v ${{ steps.v.outputs.version }} -p publish -e NightSight.App.exe -o releases --packTitle NightSight --releaseNotes release-notes.md
+
+      - name: Sign update packages
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: dotnet run --project tools/SignPackage -c Release -- releases NightSight ${{ steps.v.outputs.version }}
+
+      - name: Upload to GitHub Releases
+        run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} -o releases --publish --releaseName "NightSight ${{ steps.v.outputs.version }}" --tag ${{ github.ref_name }}
+
+      - name: Upload signatures
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload ${{ github.ref_name }} (Get-ChildItem releases -Filter *.sig).FullName --clobber

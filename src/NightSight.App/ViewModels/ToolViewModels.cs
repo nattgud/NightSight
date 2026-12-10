@@ -1,0 +1,429 @@
+using NightSight.Core;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Serilog;
+using NightSight.App.Dialogs;
+using NightSight.App.Services;
+using NightSight.Core.Checks;
+using NightSight.Core.Monitoring;
+using NightSight.Core.Storage;
+
+namespace NightSight.App.ViewModels;
+
+public sealed partial class MonitorViewModel : ObservableObject
+{
+    private readonly AppServices _services;
+
+    public MonitorViewModel(AppServices services)
+    {
+        _services = services;
+        _isEnabled = services.Settings.Monitor.Enabled;
+        services.Monitor.SampleAdded += s => Application.Current?.Dispatcher.BeginInvoke(() => OnSample(s));
+        services.Monitor.AlertRaised += _ => Application.Current?.Dispatcher.BeginInvoke(RefreshAlerts);
+        services.Monitor.GameSessionEnded += _ => Application.Current?.Dispatcher.BeginInvoke(RefreshSessions);
+        services.Monitor.StateChanged += () => Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            IsEnabled = services.Monitor.IsRunning;
+            Refresh();
+        });
+    }
+
+    [ObservableProperty] private bool _isEnabled;
+    [ObservableProperty] private string _cpuText = "–";
+    [ObservableProperty] private string _memText = "–";
+    [ObservableProperty] private string _gpuText = "–";
+    [ObservableProperty] private string _cpuTempText = "–";
+    [ObservableProperty] private string _gpuTempText = "–";
+    [ObservableProperty] private IReadOnlyList<double?> _cpuSeries = Array.Empty<double?>();
+    [ObservableProperty] private IReadOnlyList<double?> _memSeries = Array.Empty<double?>();
+    [ObservableProperty] private IReadOnlyList<double?> _gpuSeries = Array.Empty<double?>();
+    [ObservableProperty] private IReadOnlyList<double?> _tempSeries = Array.Empty<double?>();
+    [ObservableProperty] private IReadOnlyList<double?> _gpuTempSeries = Array.Empty<double?>();
+    public ObservableCollection<MonitorAlert> Alerts { get; } = new();
+    public ObservableCollection<GameSessionItem> Sessions { get; } = new();
+    [ObservableProperty] private string? _currentGame;
+    [ObservableProperty] private bool _hasSessions;
+
+    /// <summary>Uppdatera bara graferna när fönstret syns (sparar processorkraft).</summary>
+    public bool IsVisible { get; set; }
+
+    partial void OnIsEnabledChanged(bool value)
+    {
+        var s = _services.Settings;
+        if (s.Monitor.Enabled != value)
+        {
+            s.Monitor.Enabled = value;
+            _services.SaveSettings(s);
+        }
+        _services.Monitor.Apply(value);
+    }
+
+    private void OnSample(MonitorSample s)
+    {
+        if (!IsVisible) return;
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        RefreshSessions();
+        var svc = _services.Monitor.Service;
+        if (svc is null)
+        {
+            CurrentGame = null;
+            CpuText = MemText = GpuText = CpuTempText = GpuTempText = "–";
+            CpuSeries = MemSeries = GpuSeries = TempSeries = GpuTempSeries = Array.Empty<double?>();
+            return;
+        }
+        var samples = svc.Samples.Snapshot();
+        CpuSeries = samples.Select(x => (double?)x.CpuPercent).ToList();
+        MemSeries = samples.Select(x => (double?)x.MemoryPercent).ToList();
+        GpuSeries = samples.Select(x => x.GpuPercent).ToList();
+        TempSeries = samples.Select(x => x.CpuTempC).ToList();
+        GpuTempSeries = samples.Select(x => x.GpuTempC).ToList();
+        if (samples.Count > 0)
+        {
+            var l = samples[^1];
+            CpuText = $"{l.CpuPercent:0} %";
+            MemText = $"{l.MemoryPercent:0} %";
+            GpuText = l.GpuPercent is { } g ? $"{g:0} %" : L.T("Kunde inte läsas", "Could not be read");
+            CpuTempText = l.CpuTempC is { } c ? $"{c:0} °C" : L.T("Kunde inte läsas", "Could not be read");
+            GpuTempText = l.GpuTempC is { } t ? $"{t:0} °C" : L.T("Kunde inte läsas", "Could not be read");
+        }
+        CurrentGame = svc.CurrentGame;
+        RefreshAlerts();
+    }
+
+    private void RefreshSessions()
+    {
+        try
+        {
+            var list = Stores.State.Load().GameSessions;
+            if (Sessions.Count == list.Count && Sessions.Zip(list).All(p => p.First.Report.Start == p.Second.Start)) return;
+            Sessions.Clear();
+            foreach (var r in list) Sessions.Add(new GameSessionItem(r));
+            HasSessions = Sessions.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Spelsessioner kunde inte läsas");
+        }
+    }
+
+    private void RefreshAlerts()
+    {
+        Alerts.Clear();
+        foreach (var a in _services.Monitor.Service?.RecentAlerts ?? Array.Empty<MonitorAlert>()) Alerts.Add(a);
+    }
+}
+
+public sealed partial class NetworkViewModel : ObservableObject
+{
+    private readonly AppServices _services;
+
+    public NetworkViewModel(AppServices services) => _services = services;
+
+    [ObservableProperty] private bool _pingRunning;
+    [ObservableProperty] private bool _bloatRunning;
+    [ObservableProperty] private string _bloatProgress = "";
+    [ObservableProperty] private FindingItem? _pingResult;
+    [ObservableProperty] private FindingItem? _bloatResult;
+
+    [RelayCommand]
+    private async Task RunPing()
+    {
+        if (PingRunning || BloatRunning) return;
+        var check = _services.Checks.OfType<PingTestCheck>().FirstOrDefault();
+        if (check is null) return;
+        PingRunning = true;
+        try
+        {
+            var r = await check.RunAsync();
+            PingResult = new FindingItem(r, null) { IsExpanded = true };
+        }
+        finally
+        {
+            PingRunning = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RunBloat()
+    {
+        if (PingRunning || BloatRunning) return;
+        var check = _services.Checks.OfType<BufferbloatCheck>().FirstOrDefault();
+        if (check is null) return;
+        if (!DialogHost.Ask(L.T("Starta bufferbloat-testet?", "Start the bufferbloat test?"),
+                L.T("Testet laddar ner och upp data från Cloudflare under ungefär en halv minut (omkring 100–200 MB) och mäter samtidigt pingen. ", "The test downloads and uploads data from Cloudflare for about half a minute (around 100–200 MB) while measuring the ping. ") +
+                L.T("Undvik att spela eller ladda ner annat under tiden.", "Avoid gaming or downloading anything else meanwhile."), L.T("Starta", "Start"), L.T("Avbryt", "Cancel"), MessageKind.Info))
+        {
+            return;
+        }
+        BloatRunning = true;
+        check.Progress = new Progress<string>(t => BloatProgress = t);
+        try
+        {
+            var r = await check.RunAsync();
+            BloatResult = new FindingItem(r, null) { IsExpanded = true };
+        }
+        finally
+        {
+            check.Progress = null;
+            BloatRunning = false;
+            BloatProgress = "";
+        }
+    }
+}
+
+public sealed partial class SettingsViewModel : ObservableObject
+{
+    private readonly AppServices _services;
+    private readonly Func<bool, Task<string>> _checkUpdates;
+
+    public SettingsViewModel(AppServices services, Func<bool, Task<string>> checkUpdates)
+    {
+        _services = services;
+        _checkUpdates = checkUpdates;
+        Load();
+    }
+
+    public string Version => _services.Version;
+    public bool IsLaptop => _services.Ctx.Machine.IsLaptop;
+    public bool UpdatesAvailableHere => _services.Updates.IsInstalled;
+
+    [ObservableProperty] private bool _startWithWindows;
+    [ObservableProperty] private bool _monitorEnabled;
+    [ObservableProperty] private bool _notifications;
+    [ObservableProperty] private bool _eventLogAlerts;
+    [ObservableProperty] private bool _laptopHighPerformance;
+    [ObservableProperty] private bool _gameSessionReports;
+    [ObservableProperty] private int _languageIndex;
+    [ObservableProperty] private bool _languageChanged;
+    public IReadOnlyList<string> Languages { get; } = ["Svenska", "English"];
+    [ObservableProperty] private double _cpuThreshold;
+    [ObservableProperty] private int _cpuMinutes;
+    [ObservableProperty] private double _ramHighGb;
+    [ObservableProperty] private double _leakMbPerHour;
+    [ObservableProperty] private double _gpuIdleThreshold;
+    [ObservableProperty] private int _gpuIdleMinutes;
+    [ObservableProperty] private int _idleMinutes;
+    [ObservableProperty] private int _cpuTemp;
+    [ObservableProperty] private int _gpuTemp;
+    [ObservableProperty] private int _driverAgeDays;
+    [ObservableProperty] private int _uptimeDays;
+    [ObservableProperty] private double _diskWarning;
+    [ObservableProperty] private double _diskProblem;
+    [ObservableProperty] private string? _saveStatus;
+    [ObservableProperty] private string? _updateStatus;
+    [ObservableProperty] private bool _checkingUpdates;
+
+    public void Load()
+    {
+        var s = _services.Settings;
+        StartWithWindows = Autostart.IsEnabled();
+        MonitorEnabled = s.Monitor.Enabled;
+        Notifications = s.Monitor.NotificationsEnabled;
+        EventLogAlerts = s.Monitor.EventLogAlerts;
+        LaptopHighPerformance = s.LaptopHighPerformanceOnAc;
+        GameSessionReports = s.Monitor.GameSessionReports;
+        LanguageIndex = L.IsEnglish ? 1 : 0;
+        LanguageChanged = false;
+        CpuThreshold = s.Monitor.CpuThresholdPercent;
+        CpuMinutes = s.Monitor.CpuDurationMinutes;
+        RamHighGb = s.Monitor.RamHighGb;
+        LeakMbPerHour = s.Monitor.LeakGrowthMbPerHour;
+        GpuIdleThreshold = s.Monitor.GpuIdleThresholdPercent;
+        GpuIdleMinutes = s.Monitor.GpuIdleDurationMinutes;
+        IdleMinutes = s.Monitor.IdleMinutes;
+        CpuTemp = s.Monitor.CpuTempWarningC;
+        GpuTemp = s.Monitor.GpuTempWarningC;
+        DriverAgeDays = s.DriverAgeWarningDays;
+        UptimeDays = s.UptimeWarningDays;
+        DiskWarning = s.DiskWarningPercent;
+        DiskProblem = s.DiskProblemPercent;
+    }
+
+    [RelayCommand]
+    private void Save()
+    {
+        try
+        {
+            var s = _services.Settings;
+            s.Monitor.Enabled = MonitorEnabled;
+            s.Monitor.NotificationsEnabled = Notifications;
+            s.Monitor.EventLogAlerts = EventLogAlerts;
+            s.LaptopHighPerformanceOnAc = LaptopHighPerformance;
+            s.Monitor.GameSessionReports = GameSessionReports;
+            s.Monitor.CpuThresholdPercent = Math.Clamp(CpuThreshold, 5, 100);
+            s.Monitor.CpuDurationMinutes = Math.Clamp(CpuMinutes, 1, 60);
+            s.Monitor.RamHighGb = Math.Clamp(RamHighGb, 0.5, 256);
+            s.Monitor.LeakGrowthMbPerHour = Math.Clamp(LeakMbPerHour, 50, 10_000);
+            s.Monitor.GpuIdleThresholdPercent = Math.Clamp(GpuIdleThreshold, 5, 100);
+            s.Monitor.GpuIdleDurationMinutes = Math.Clamp(GpuIdleMinutes, 1, 60);
+            s.Monitor.IdleMinutes = Math.Clamp(IdleMinutes, 1, 120);
+            s.Monitor.CpuTempWarningC = Math.Clamp(CpuTemp, 60, 110);
+            s.Monitor.GpuTempWarningC = Math.Clamp(GpuTemp, 60, 110);
+            s.DriverAgeWarningDays = Math.Clamp(DriverAgeDays, 30, 1000);
+            s.UptimeWarningDays = Math.Clamp(UptimeDays, 1, 90);
+            s.DiskWarningPercent = Math.Clamp(DiskWarning, 50, 99);
+            s.DiskProblemPercent = Math.Clamp(Math.Max(DiskProblem, s.DiskWarningPercent), 50, 99);
+            s.StartWithWindows = StartWithWindows;
+            _services.SaveSettings(s);
+            Autostart.Set(StartWithWindows);
+            _services.Monitor.Apply(s.Monitor.Enabled);
+            Load();
+            SaveStatus = L.T($"Sparat {DateTime.Now:HH:mm:ss}", $"Saved {DateTime.Now:HH:mm:ss}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Inställningarna kunde inte sparas");
+            DialogHost.Message(L.T("Kunde inte spara", "Could not save"), ex is InvalidOperationException ? ex.Message : L.T("Inställningarna kunde inte sparas. Försök igen.", "The settings could not be saved. Try again."), MessageKind.Error);
+        }
+    }
+
+    partial void OnLanguageIndexChanged(int value)
+    {
+        var chosen = value == 1 ? L.English : L.Swedish;
+        if (chosen == L.Current)
+        {
+            LanguageChanged = false;
+            return;
+        }
+        try
+        {
+            var s = _services.Settings;
+            s.Language = chosen;
+            _services.SaveSettings(s);
+            LanguageChanged = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Språket kunde inte sparas");
+        }
+    }
+
+    [RelayCommand]
+    private void RestartNow() => ((App)System.Windows.Application.Current).Restart();
+
+    [RelayCommand]
+    private void ResetDefaults()
+    {
+        var d = new AppSettings();
+        CpuThreshold = d.Monitor.CpuThresholdPercent;
+        CpuMinutes = d.Monitor.CpuDurationMinutes;
+        RamHighGb = d.Monitor.RamHighGb;
+        LeakMbPerHour = d.Monitor.LeakGrowthMbPerHour;
+        GpuIdleThreshold = d.Monitor.GpuIdleThresholdPercent;
+        GpuIdleMinutes = d.Monitor.GpuIdleDurationMinutes;
+        IdleMinutes = d.Monitor.IdleMinutes;
+        CpuTemp = d.Monitor.CpuTempWarningC;
+        GpuTemp = d.Monitor.GpuTempWarningC;
+        DriverAgeDays = d.DriverAgeWarningDays;
+        UptimeDays = d.UptimeWarningDays;
+        DiskWarning = d.DiskWarningPercent;
+        DiskProblem = d.DiskProblemPercent;
+        SaveStatus = L.T("Standardvärden ifyllda – klicka på Spara.", "Defaults filled in – click Save.");
+    }
+
+    [RelayCommand]
+    private async Task CheckUpdates()
+    {
+        if (CheckingUpdates) return;
+        CheckingUpdates = true;
+        UpdateStatus = L.T("Söker…", "Searching…");
+        try
+        {
+            UpdateStatus = await _checkUpdates(true);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Manuell uppdateringskontroll misslyckades");
+            UpdateStatus = L.T("Kunde inte kontrollera uppdateringar. Försök igen senare.", "Could not check for updates. Try again later.");
+        }
+        finally
+        {
+            CheckingUpdates = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenLogs()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.LogsDir);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{AppPaths.LogsDir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Kunde inte öppna loggmappen");
+        }
+    }
+}
+
+/// <summary>En spelsession som den visas i Övervakning.</summary>
+public sealed class GameSessionItem
+{
+    public GameSessionItem(GameSessionReport r) => Report = r;
+
+    public GameSessionReport Report { get; }
+    public string Game => Report.Game;
+    public string Title => Report.Title;
+    public string Summary => Report.Summary;
+    public IReadOnlyList<string> Advice => Report.Advice;
+    public bool HasAdvice => Report.Advice.Count > 0;
+
+    public string When
+    {
+        get
+        {
+            var d = Report.Duration;
+            var len = d.TotalHours >= 1 ? L.T($"{(int)d.TotalHours} h {d.Minutes} min", $"{(int)d.TotalHours} h {d.Minutes} min") : $"{Math.Max(1, (int)d.TotalMinutes)} min";
+            return $"{Report.Start.LocalDateTime:yyyy-MM-dd HH:mm} · {len}";
+        }
+    }
+
+    public string VerdictText => Report.Verdict switch
+    {
+        GameVerdict.GpuBound => L.T("GRAFIKKORTET MAXAT", "GPU MAXED OUT"),
+        GameVerdict.CpuBound => L.T("PROCESSORN BEGRÄNSAR", "CPU LIMITED"),
+        GameVerdict.Headroom => L.T("KAPACITET ÖVER", "HEADROOM LEFT"),
+        GameVerdict.Balanced => L.T("BALANSERAT", "BALANCED"),
+        _ => L.T("KUNDE INTE AVGÖRAS", "UNDETERMINED"),
+    };
+
+    /// <summary>Färg: grönt = kan höja, gult = gränsfall, magenta = sänk, grått = okänt.</summary>
+    public string VerdictBrushKey => Report.Verdict switch
+    {
+        GameVerdict.Headroom => "GreenBrush",
+        GameVerdict.Balanced => "CyanBrush",
+        GameVerdict.GpuBound => "AmberBrush",
+        GameVerdict.CpuBound => "MagentaBrush",
+        _ => "SlateBrush",
+    };
+
+    public System.Windows.Media.Brush VerdictBrush =>
+        (System.Windows.Media.Brush)Application.Current.Resources[VerdictBrushKey];
+
+    public string Stats
+    {
+        get
+        {
+            var parts = new List<string>
+            {
+                L.T("GPU ", "GPU ") + (Report.GpuAvg is { } g ? $"{g:0} %" : "–"),
+                L.T("CPU ", "CPU ") + $"{Report.CpuAvg:0} %",
+            };
+            if (Report.MaxCoreAvg is { } c) parts.Add(L.T("Tyngsta kärnan ", "Busiest core ") + $"{c:0} %");
+            if (Report.VramMaxPercent is { } v) parts.Add(L.T("Grafikminne ", "VRAM ") + $"{v:0} %");
+            parts.Add(L.T("RAM ", "RAM ") + $"{Report.RamMax:0} %");
+            if (Report.GpuTempMax is { } gt) parts.Add(L.T("GPU-temp ", "GPU temp ") + $"{gt:0} °C");
+            if (Report.CpuTempMax is { } ct) parts.Add(L.T("CPU-temp ", "CPU temp ") + $"{ct:0} °C");
+            return string.Join("  ·  ", parts);
+        }
+    }
+}

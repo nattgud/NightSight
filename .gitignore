@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+publish/
+releases/
+Spelkoll-test*/
+NightSight-test*/
+*.zip
+TestResults/
+# Signeringsnycklar hör aldrig hemma i repot.
+*signing-key*
+*.key
+*.pem

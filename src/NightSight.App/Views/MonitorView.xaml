@@ -1,0 +1,152 @@
+<UserControl x:Class="NightSight.App.Views.MonitorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NightSight.App.Controls">
+    <UserControl.Resources>
+        <Style x:Key="TileValue" TargetType="TextBlock" BasedOn="{StaticResource BigNumber}">
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="Margin" Value="0,4,0,10" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="1100">
+            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// ÖVERVAKNING', En='// MONITORING'}" />
+            <Grid Margin="0,6,0,0">
+                <TextBlock Style="{StaticResource H1}" Text="{c:T Sv='Den senaste timmen', En='The last hour'}" />
+                <CheckBox Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                          IsChecked="{Binding IsEnabled}" Content="{c:T Sv='Övervakning i bakgrunden', En='Background monitoring'}" />
+            </Grid>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="760" HorizontalAlignment="Left"
+                       Text="{c:T Sv='NightSight håller koll i bakgrunden och säger till om något ser fel ut – till exempel ett program som drar mycket kraft när datorn står stilla, minnesläckor, höga temperaturer eller allvarliga fel i Windows händelselogg. Inga aviseringar visas medan du spelar i helskärm.', En='NightSight keeps an eye on things in the background and tells you if something looks wrong – for example a program using a lot of power while the PC is idle, memory leaks, high temperatures or serious errors in the Windows event log. No notifications are shown while you play in full screen.'}" />
+
+            <c:ChamferBorder Style="{StaticResource InsetCard}" Margin="0,22,0,0" Padding="18,16"
+                             Visibility="{Binding IsEnabled, Converter={StaticResource Visible}, ConverterParameter=invert}">
+                <TextBlock Style="{StaticResource Muted}" Text="{c:T Sv='Övervakningen är avstängd. Slå på den ovan för att se grafer och få varningar.', En='Monitoring is turned off. Turn it on above to see graphs and get warnings.'}" />
+            </c:ChamferBorder>
+
+            <StackPanel Visibility="{Binding IsEnabled, Converter={StaticResource Visible}}">
+                <UniformGrid Columns="3" Margin="0,22,0,0">
+                    <c:ChamferBorder Style="{StaticResource Card}" Margin="0,0,8,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='PROCESSOR', En='PROCESSOR'}" />
+                            <TextBlock Style="{StaticResource TileValue}" Text="{Binding CpuText}" />
+                            <c:SparkChart Height="70" Values="{Binding CpuSeries}" Maximum="100" Stroke="{StaticResource CyanBrush}" />
+                        </StackPanel>
+                    </c:ChamferBorder>
+                    <c:ChamferBorder Style="{StaticResource Card}" Margin="4,0,4,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='MINNE', En='MEMORY'}" />
+                            <TextBlock Style="{StaticResource TileValue}" Text="{Binding MemText}" />
+                            <c:SparkChart Height="70" Values="{Binding MemSeries}" Maximum="100" Stroke="{StaticResource GreenBrush}" />
+                        </StackPanel>
+                    </c:ChamferBorder>
+                    <c:ChamferBorder Style="{StaticResource Card}" Margin="8,0,0,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='GRAFIKKORT', En='GRAPHICS CARD'}" />
+                            <TextBlock Style="{StaticResource TileValue}" Text="{Binding GpuText}" />
+                            <c:SparkChart Height="70" Values="{Binding GpuSeries}" Maximum="100" Stroke="{StaticResource MagentaBrush}" />
+                        </StackPanel>
+                    </c:ChamferBorder>
+                </UniformGrid>
+                <UniformGrid Columns="2">
+                    <c:ChamferBorder Style="{StaticResource Card}" Margin="0,0,6,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='PROCESSORTEMPERATUR', En='PROCESSOR TEMPERATURE'}" />
+                            <TextBlock Style="{StaticResource TileValue}" Text="{Binding CpuTempText}" />
+                            <c:SparkChart Height="60" Values="{Binding TempSeries}" Maximum="110" Stroke="{StaticResource AmberBrush}" />
+                        </StackPanel>
+                    </c:ChamferBorder>
+                    <c:ChamferBorder Style="{StaticResource Card}" Margin="6,0,0,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='GRAFIKKORTETS TEMPERATUR', En='GRAPHICS CARD TEMPERATURE'}" />
+                            <TextBlock Style="{StaticResource TileValue}" Text="{Binding GpuTempText}" />
+                            <c:SparkChart Height="60" Values="{Binding GpuTempSeries}" Maximum="110" Stroke="{StaticResource AmberBrush}" />
+                        </StackPanel>
+                    </c:ChamferBorder>
+                </UniformGrid>
+                <TextBlock Style="{StaticResource Mono}" Margin="0,10,0,0" Foreground="{StaticResource MutedBrush}" FontSize="11"
+                           Text="{c:T Sv='Graferna visar den senaste timmen. Processortemperaturen kan bara läsas på vissa datorer och visas annars som ”Kunde inte läsas”.', En='The graphs show the last hour. The processor temperature can only be read on some PCs and is otherwise shown as “Could not be read”.'}" />
+
+                <Grid Margin="0,28,0,12">
+                    <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// SPELSESSIONER', En='// GAME SESSIONS'}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                Visibility="{Binding CurrentGame, Converter={StaticResource Visible}}">
+                        <Ellipse Width="8" Height="8" Fill="{StaticResource GreenBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource Mono}" Foreground="{StaticResource GreenBrush}" FontSize="11">
+                            <Run Text="{c:T Sv='SPEL PÅGÅR:', En='GAME RUNNING:'}" /> <Run Text="{Binding CurrentGame, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+                <c:ChamferBorder Style="{StaticResource InsetCard}" Padding="18,16"
+                                 Visibility="{Binding HasSessions, Converter={StaticResource Visible}, ConverterParameter=invert}">
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                               Text="{c:T Sv='Spela en stund i helskärm med övervakningen på. Efteråt visas här om datorn hade kapacitet över (då kan du höja grafiken) eller om den kämpade (då bör du sänka något) – och vad du i så fall ska ändra.', En='Play for a while in full screen with monitoring on. Afterwards this shows whether the PC had capacity to spare (then you can raise the graphics) or was struggling (then you should lower something) – and what to change.'}" />
+                </c:ChamferBorder>
+                <ItemsControl ItemsSource="{Binding Sessions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <c:ChamferBorder Style="{StaticResource Card}" Margin="0,0,0,10" Padding="22,16" Cut="10" Accent="{Binding VerdictBrush}">
+                                <StackPanel>
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border BorderBrush="{Binding VerdictBrush}" BorderThickness="1" Padding="8,2" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource Mono}" FontSize="11" Foreground="{Binding VerdictBrush}" Text="{Binding VerdictText}" />
+                                            </Border>
+                                            <TextBlock Style="{StaticResource H3}" VerticalAlignment="Center" Text="{Binding Game}" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Mono}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource MutedBrush}" Text="{Binding When}" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,10,0,0" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}" />
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding Summary}" />
+                                    <TextBlock Style="{StaticResource Mono}" Margin="0,8,0,0" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                               TextWrapping="Wrap" Text="{Binding Stats}" />
+                                    <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Advice}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap">
+                                                    <Run Text="›" Foreground="{StaticResource CyanBrush}" /> <Run Text="{Binding Mode=OneWay}" />
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </c:ChamferBorder>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Style="{StaticResource Eyebrow}" Margin="0,28,0,12" Text="{c:T Sv='// SENASTE VARNINGAR', En='// LATEST WARNINGS'}" />
+                <c:ChamferBorder Style="{StaticResource InsetCard}" Padding="18,16"
+                                 Visibility="{Binding Alerts.Count, Converter={StaticResource Visible}, ConverterParameter=invert}">
+                    <TextBlock Style="{StaticResource Muted}" Text="{c:T Sv='Inga varningar sedan NightSight startade.', En='No warnings since NightSight started.'}" />
+                </c:ChamferBorder>
+                <ItemsControl ItemsSource="{Binding Alerts}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <c:ChamferBorder Style="{StaticResource Card}" Margin="0,0,0,10" Padding="22,16" Cut="10" Accent="{StaticResource AmberBrush}">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Style="{StaticResource H3}" Text="{Binding Title}" />
+                                        <TextBlock Style="{StaticResource Mono}" HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}"
+                                                   Text="{Binding Time, StringFormat={}{0:yyyy-MM-dd HH:mm}}" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Text="{Binding Message}" />
+                                    <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Steps}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Style="{StaticResource Muted}" Margin="0,2,0,0">
+                                                    <Run Text="›" Foreground="{StaticResource CyanBrush}" /> <Run Text="{Binding Mode=OneWay}" />
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </c:ChamferBorder>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

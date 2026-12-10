@@ -1,0 +1,47 @@
+<Window x:Class="NightSight.App.Dialogs.UpdateDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:NightSight.App.Controls"
+        Style="{StaticResource DialogWindow}" Width="620" Title="{c:T Sv='Ny version av NightSight', En='New version of NightSight'}"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="3" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Rectangle Fill="{StaticResource AccentLine}" />
+        <StackPanel Grid.Row="1" Margin="28,24,28,0">
+            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// UPPDATERING TILLGÄNGLIG', En='// UPDATE AVAILABLE'}" />
+            <TextBlock Style="{StaticResource H2}" Margin="0,6,0,10" Text="{c:T Sv='En ny version av NightSight finns', En='A new version of NightSight is available'}" />
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="FromText" Style="{StaticResource Mono}" Foreground="{StaticResource MutedBrush}" FontSize="15" />
+                <TextBlock Style="{StaticResource Mono}" Foreground="{StaticResource CyanBrush}" FontSize="15" Margin="12,0" Text="→" />
+                <TextBlock x:Name="ToText" Style="{StaticResource Mono}" Foreground="{StaticResource CyanBrush}" FontSize="15" Effect="{StaticResource SoftGlow}" />
+            </StackPanel>
+        </StackPanel>
+
+        <c:ChamferBorder Grid.Row="2" Style="{StaticResource InsetCard}" Margin="28,18,28,0">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Eyebrow}" Foreground="{StaticResource MutedBrush}" Text="{c:T Sv='NYHETER', En='WHAT\'S NEW'}" Margin="0,0,0,6" />
+                <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="NotesText" Style="{StaticResource Body}" />
+                </ScrollViewer>
+            </StackPanel>
+        </c:ChamferBorder>
+
+        <StackPanel Grid.Row="3" Margin="28,16,28,0">
+            <TextBlock x:Name="StatusText" Style="{StaticResource Muted}"
+                       Text="{c:T Sv='Uppdateringen hämtas från NightSights officiella GitHub-sida och kontrolleras innan den installeras. Dina inställningar och din historik behålls.', En='The update is downloaded from NightSight\'s official GitHub page and verified before it is installed. Your settings and history are kept.'}" />
+            <ProgressBar x:Name="Progress" Style="{StaticResource NeonProgress}" Margin="0,12,0,0" Maximum="100" Visibility="Collapsed" />
+        </StackPanel>
+
+        <StackPanel x:Name="Buttons" Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="28,20,28,24">
+            <Button x:Name="SkipButton" Style="{StaticResource GhostButton}" Content="{c:T Sv='HOPPA ÖVER DENNA VERSION', En='SKIP THIS VERSION'}" Margin="0,0,10,0" Click="Skip_Click" />
+            <Button x:Name="LaterButton" Style="{StaticResource GhostButton}" Content="{c:T Sv='PÅMINN MIG SENARE', En='REMIND ME LATER'}" Margin="0,0,10,0" IsCancel="True" Click="Later_Click" />
+            <Button x:Name="UpdateButton" Style="{StaticResource PrimaryButton}" Content="{c:T Sv='UPPDATERA NU', En='UPDATE NOW'}" Click="Update_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

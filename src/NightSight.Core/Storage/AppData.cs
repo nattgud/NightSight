@@ -1,0 +1,134 @@
+using System.Text.Json.Nodes;
+using NightSight.Core.Models;
+
+namespace NightSight.Core.Storage;
+
+public sealed class MonitorSettings
+{
+    public bool Enabled { get; set; } = true;
+    public bool NotificationsEnabled { get; set; } = true;
+    public double CpuThresholdPercent { get; set; } = 25;
+    public int CpuDurationMinutes { get; set; } = 2;
+    public double RamHighGb { get; set; } = 4;
+    public double LeakGrowthMbPerHour { get; set; } = 300;
+    public double GpuIdleThresholdPercent { get; set; } = 20;
+    public int GpuIdleDurationMinutes { get; set; } = 2;
+    public int IdleMinutes { get; set; } = 5;
+    public int CpuTempWarningC { get; set; } = 95;
+    public int GpuTempWarningC { get; set; } = 85;
+    public bool EventLogAlerts { get; set; } = true;
+    public bool GameSessionReports { get; set; } = true;
+}
+
+public sealed class AppSettings
+{
+    public MonitorSettings Monitor { get; set; } = new();
+
+    /// <summary>"sv", "en" eller null (följer Windows språk).</summary>
+    public string? Language { get; set; }
+    public bool StartWithWindows { get; set; }
+    public bool LaptopHighPerformanceOnAc { get; set; }
+    public int DriverAgeWarningDays { get; set; } = 183;
+    public int UptimeWarningDays { get; set; } = 7;
+    public double DiskWarningPercent { get; set; } = 85;
+    public double DiskProblemPercent { get; set; } = 90;
+    public List<string> SkippedVersions { get; set; } = new();
+    public DateTimeOffset? RemindUpdateAfter { get; set; }
+}
+
+public sealed class ChangeHistory
+{
+    public List<ChangeRecord> Changes { get; set; } = new();
+}
+
+/// <summary>Programmets interna tillstånd (t.ex. senaste observationer och uppdateringsstatus).</summary>
+public sealed class AppState
+{
+    public PcieObservation? PcieUnderLoad { get; set; }
+    public DateTimeOffset? LastEventLogCheck { get; set; }
+    public PendingUpdate? PendingUpdate { get; set; }
+    public string? LastRunVersion { get; set; }
+    public List<Monitoring.GameSessionReport> GameSessions { get; set; } = new();
+}
+
+public sealed class PcieObservation
+{
+    public string GpuName { get; set; } = "";
+    public int GenCurrent { get; set; }
+    public int GenMax { get; set; }
+    public int WidthCurrent { get; set; }
+    public int WidthMax { get; set; }
+    public int UtilizationPercent { get; set; }
+    public DateTimeOffset Time { get; set; }
+}
+
+public sealed class PendingUpdate
+{
+    public string FromVersion { get; set; } = "";
+    public string ToVersion { get; set; } = "";
+    public DateTimeOffset StartedAt { get; set; }
+}
+
+/// <summary>Samlar datafilerna i %APPDATA%\NightSight med deras schemaversioner och migreringar.</summary>
+public static class Stores
+{
+    public const int SettingsVersion = 1;
+    public const int HistoryVersion = 1;
+    public const int StateVersion = 1;
+
+    /// <summary>
+    /// Version 0 = filer från före schema_version infördes. De får fältet och saknade
+    /// värden fylls i med standardvärden vid inläsning.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> SettingsMigrations =
+        new Dictionary<int, Func<JsonObject, JsonObject>>
+        {
+            [0] = o =>
+            {
+                // Tidigt format hade tröskeln på toppnivå: "cpu_threshold": 30
+                if (o["cpu_threshold"] is JsonValue v && v.TryGetValue<double>(out var cpu))
+                {
+                    var monitor = o["monitor"] as JsonObject ?? new JsonObject();
+                    monitor["cpu_threshold_percent"] = cpu;
+                    o["monitor"] = monitor;
+                    o.Remove("cpu_threshold");
+                }
+                return o;
+            },
+        };
+
+    public static readonly IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> HistoryMigrations =
+        new Dictionary<int, Func<JsonObject, JsonObject>>
+        {
+            [0] = o =>
+            {
+                // Tidigt format: en ren lista med ändringar i fältet "items".
+                if (o["items"] is JsonArray items && o["changes"] is null)
+                {
+                    o.Remove("items");
+                    o["changes"] = items;
+                }
+                return o;
+            },
+        };
+
+    public static readonly IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> StateMigrations =
+        new Dictionary<int, Func<JsonObject, JsonObject>> { [0] = o => o };
+
+    public static DataStore<AppSettings> Settings { get; private set; } = null!;
+    public static DataStore<ChangeHistory> History { get; private set; } = null!;
+    public static DataStore<AppState> State { get; private set; } = null!;
+
+    public static void Initialize()
+    {
+        Directory.CreateDirectory(AppPaths.DataDir);
+        Settings = new DataStore<AppSettings>(AppPaths.SettingsFile, SettingsVersion, SettingsMigrations);
+        History = new DataStore<ChangeHistory>(AppPaths.HistoryFile, HistoryVersion, HistoryMigrations);
+        State = new DataStore<AppState>(AppPaths.StateFile, StateVersion, StateMigrations);
+
+        // Kör migreringar direkt vid start genom att läsa in alla filer.
+        Settings.Load();
+        History.Load();
+        State.Load();
+    }
+}

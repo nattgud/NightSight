@@ -1,0 +1,53 @@
+<UserControl x:Class="NightSight.App.Views.HistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NightSight.App.Controls">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="1100">
+            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// ÄNDRINGSHISTORIK', En='// CHANGE HISTORY'}" />
+            <Grid Margin="0,6,0,0">
+                <TextBlock Style="{StaticResource H1}" Text="{c:T Sv='Gjorda ändringar', En='Changes made'}" />
+                <Button Style="{StaticResource DangerButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{c:T Sv='ÅNGRA ALLT', En='UNDO ALL'}"
+                        Command="{Binding UndoAllCommand}" IsEnabled="{Binding HasUndoable}" />
+            </Grid>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="{c:T Sv='Varje ändring som NightSight gör sparas här tillsammans med den ursprungliga inställningen, så att den kan ångras.', En='Every change NightSight makes is saved here together with the original setting, so it can be undone.'}" />
+
+            <c:ChamferBorder Style="{StaticResource InsetCard}" Margin="0,22,0,0" Padding="18,16"
+                             Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}">
+                <TextBlock Style="{StaticResource Muted}" Text="{c:T Sv='Inga ändringar har gjorts ännu.', En='No changes have been made yet.'}" />
+            </c:ChamferBorder>
+
+            <ItemsControl Margin="0,22,0,0" ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <c:ChamferBorder Style="{StaticResource Card}" Margin="0,0,0,10" Padding="24,18" Cut="10"
+                                         Accent="{Binding Record.State, Converter={StaticResource StatusBrush}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Mono}" Foreground="{StaticResource MutedBrush}" Text="{Binding When}" />
+                                    <TextBlock Style="{StaticResource PillText}" Margin="0,6,0,0"
+                                               Foreground="{Binding Record.State, Converter={StaticResource StatusBrush}}"
+                                               Text="{Binding Record.State, Converter={StaticResource StatusText}}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                    <TextBlock Style="{StaticResource H3}" Text="{Binding Record.Title}" />
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,4,0,0" Text="{Binding Record.Description}" />
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="{Binding Extra}"
+                                               Visibility="{Binding Extra, Converter={StaticResource Visible}}" />
+                                </StackPanel>
+                                <Button Grid.Column="2" Margin="20,0,0,0" VerticalAlignment="Center" Style="{StaticResource GhostButton}" Content="{c:T Sv='ÅNGRA', En='UNDO'}"
+                                        Command="{Binding UndoCommand}" Visibility="{Binding Record.CanUndo, Converter={StaticResource Visible}}"
+                                        IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" />
+                            </Grid>
+                        </c:ChamferBorder>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

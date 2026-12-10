@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NightSight.App/NightSight.App.csproj" />
+    <Project Path="src/NightSight.Core/NightSight.Core.csproj" />
+    <Project Path="src/NightSight.Elevated/NightSight.Elevated.csproj" />
+    <Project Path="src/NightSight.Updater/NightSight.Updater.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NightSight.Core.Tests/NightSight.Core.Tests.csproj" />
+    <Project Path="tests/NightSight.Updater.Tests/NightSight.Updater.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/GenerateKeys/GenerateKeys.csproj" />
+    <Project Path="tools/SignPackage/SignPackage.csproj" />
+  </Folder>
+</Solution>
