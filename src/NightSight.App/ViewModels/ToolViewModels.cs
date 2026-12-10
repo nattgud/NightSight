@@ -197,14 +197,26 @@ public sealed partial class MonitorViewModel : ObservableObject
                    $"The last game ({s.Game}, about {minutes} min in full screen in one go) was too short for an assessment. Play at least {need} minutes in full screen without leaving the game – a quick alt-tab is fine.");
     }
 
+    /// <summary>Äldre sessioner än så här visas inte.</summary>
+    private static readonly TimeSpan SessionMaxAge = TimeSpan.FromDays(14);
+
     private void RefreshSessions()
     {
         try
         {
-            var list = Stores.State.Load().GameSessions;
+            // Bara relevanta sessioner: de senaste två veckorna. Den nyaste visas utfälld, resten som en rad.
+            var cutoff = DateTimeOffset.Now - SessionMaxAge;
+            var list = Stores.State.Load().GameSessions.Where(r => r.End >= cutoff).ToList();
             if (Sessions.Count == list.Count && Sessions.Zip(list).All(p => p.First.Report.Start == p.Second.Start)) return;
+            var expanded = Sessions.ToDictionary(x => x.Report.Start, x => x.IsExpanded);
+            var newest = Sessions.Count > 0 ? Sessions[0].Report.Start : (DateTimeOffset?)null;
             Sessions.Clear();
-            foreach (var r in list) Sessions.Add(new GameSessionItem(r));
+            for (var i = 0; i < list.Count; i++)
+            {
+                var r = list[i];
+                var open = expanded.TryGetValue(r.Start, out var was) ? was && r.Start != newest || i == 0 : i == 0;
+                Sessions.Add(new GameSessionItem(r) { IsExpanded = open });
+            }
             HasSessions = Sessions.Count > 0;
         }
         catch (Exception ex)
@@ -465,9 +477,12 @@ public sealed partial class SettingsViewModel : ObservableObject
 }
 
 /// <summary>En spelsession som den visas i Övervakning.</summary>
-public sealed class GameSessionItem
+public sealed partial class GameSessionItem : ObservableObject
 {
     public GameSessionItem(GameSessionReport r) => Report = r;
+
+    /// <summary>Utfälld visar allt; hopfälld bara en rad.</summary>
+    [ObservableProperty] private bool _isExpanded;
 
     public GameSessionReport Report { get; }
     public string Game => Report.Game;
