@@ -1,3 +1,4 @@
+using NightSight.Core.Hardware;
 using NightSight.Core;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -157,7 +158,7 @@ public sealed partial class OverviewViewModel : ObservableObject
     [ObservableProperty] private bool _hasResults;
     [ObservableProperty] private bool _allClear;
     [ObservableProperty] private string _machineText = "Läser in…";
-    [ObservableProperty] private string _gpuText = "";
+    [ObservableProperty] private IReadOnlyList<SummaryItem> _pcRows = Array.Empty<SummaryItem>();
     [ObservableProperty] private string? _banner;
     public ObservableCollection<FindingItem> Top { get; } = new();
 
@@ -165,9 +166,10 @@ public sealed partial class OverviewViewModel : ObservableObject
     {
         try
         {
-            var m = await Task.Run(() => _services.Ctx.Machine);
+            var (m, rows) = await Task.Run(() => (_services.Ctx.Machine, PcSummary.Collect(_services.Ctx)));
             MachineText = m.IsLaptop ? L.T("Bärbar dator", "Laptop") : L.T("Stationär dator", "Desktop");
-            GpuText = m.Gpus.Count == 0 ? L.T("Grafikkort: okänt", "Graphics card: unknown") : string.Join("\n", m.Gpus.Select(g => g.Name));
+            PcRows = rows.Select(r => new SummaryItem(r)).ToList();
+            ApplyStatus();
         }
         catch (Exception ex)
         {
@@ -176,8 +178,25 @@ public sealed partial class OverviewViewModel : ObservableObject
         }
     }
 
+    /// <summary>Sätter statusikonen på varje rad utifrån senaste analysen.</summary>
+    private void ApplyStatus()
+    {
+        foreach (var row in PcRows) row.Set(PcSummary.StatusFor(row.Key, Analysis.Results));
+    }
+
+    [RelayCommand]
+    private static void OpenRow(SummaryItem? row)
+    {
+        if (row is null) return;
+        // Med ett fynd: öppna det. Annars: visa detaljerna på Hårdvara-sidan.
+        ShortcutLauncher.Open(row.CheckId is { } id && row.Status is CheckStatus.Problem or CheckStatus.ImprovementPossible
+            ? "nightsight:" + id
+            : "nightsight:page:hardware");
+    }
+
     private void Update()
     {
+        ApplyStatus();
         var r = Analysis.Results;
         Problems = r.Count(x => x.Status == CheckStatus.Problem);
         Improvements = r.Count(x => x.Status == CheckStatus.ImprovementPossible);
@@ -244,5 +263,53 @@ public sealed partial class FindingsViewModel : ObservableObject
         Summary = all.Count == 0
             ? L.T("Kör analysen på översiktssidan för att se fynd.", "Run the analysis on the overview page to see findings.")
             : L.T($"{all.Count(r => r.Status == CheckStatus.Problem)} problem · {all.Count(r => r.Status == CheckStatus.ImprovementPossible)} förbättringar · {all.Count(r => r.Status == CheckStatus.Ok)} OK · {all.Count(r => r.Status == CheckStatus.Undetermined)} kunde inte avgöras", $"{all.Count(r => r.Status == CheckStatus.Problem)} problems · {all.Count(r => r.Status == CheckStatus.ImprovementPossible)} improvements · {all.Count(r => r.Status == CheckStatus.Ok)} OK · {all.Count(r => r.Status == CheckStatus.Undetermined)} undetermined");
+    }
+}
+
+/// <summary>En rad i "Datorn"-rutan med statusikon.</summary>
+public sealed partial class SummaryItem : ObservableObject
+{
+    public SummaryItem(SummaryRow row)
+    {
+        Key = row.Key;
+        Label = row.Label.ToUpper(L.Culture);
+        Value = row.Value;
+    }
+
+    public string Key { get; }
+    public string Label { get; }
+    public string Value { get; }
+
+    [ObservableProperty] private CheckStatus? _status;
+    [ObservableProperty] private string? _checkId;
+
+    /// <summary>✓ OK, ! kan förbättras, ✕ problem, ? kunde inte avgöras. Ingen ikon före första analysen.</summary>
+    public string Icon => Status switch
+    {
+        CheckStatus.Ok => "\uE73E",
+        CheckStatus.ImprovementPossible => "\uE7BA",
+        CheckStatus.Problem => "\uE711",
+        CheckStatus.Undetermined => "\uE9CE",
+        _ => "",
+    };
+
+    public string StatusKey => Status?.ToString() ?? "None";
+
+    public string Tip => Status switch
+    {
+        CheckStatus.Ok => L.T("Inget att anmärka på. Klicka för detaljer.", "Nothing to remark on. Click for details."),
+        CheckStatus.ImprovementPossible => L.T("Kan förbättras – klicka för att se vad.", "Can be improved – click to see what."),
+        CheckStatus.Problem => L.T("Problem hittat – klicka för att se vad och hur du fixar det.", "Problem found – click to see what and how to fix it."),
+        CheckStatus.Undetermined => L.T("Kunde inte avgöras. Klicka för detaljer.", "Could not be determined. Click for details."),
+        _ => L.T("Kör en analys för att se status. Klicka för detaljer.", "Run an analysis to see the status. Click for details."),
+    };
+
+    public void Set((CheckStatus Status, string CheckId)? s)
+    {
+        Status = s?.Status;
+        CheckId = s?.CheckId;
+        OnPropertyChanged(nameof(Icon));
+        OnPropertyChanged(nameof(StatusKey));
+        OnPropertyChanged(nameof(Tip));
     }
 }

@@ -88,7 +88,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="20" />
-                    <ColumnDefinition Width="300" />
+                    <ColumnDefinition Width="380" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel>
@@ -109,9 +109,59 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// DATORN', En='// THE PC'}" />
                         <TextBlock Style="{StaticResource H3}" Margin="0,10,0,0" Text="{Binding MachineText}" />
-                        <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,12" />
-                        <TextBlock Style="{StaticResource Eyebrow}" Foreground="{StaticResource MutedBrush}" Text="{c:T Sv='GRAFIK', En='GRAPHICS'}" />
-                        <TextBlock Style="{StaticResource Mono}" Margin="0,6,0,0" Text="{Binding GpuText}" />
+                        <Rectangle Height="1" Fill="{StaticResource LineBrush}" Margin="0,12,0,4" />
+                        <ItemsControl ItemsSource="{Binding PcRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <!-- Hela raden är klickbar: öppnar fyndet om det finns ett, annars Hårdvara-sidan. -->
+                                    <Button Cursor="Hand" ToolTip="{Binding Tip}" Margin="0,0,0,2" Focusable="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            Command="{Binding DataContext.OpenRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Bg" Background="Transparent" Padding="8,7" Margin="-8,0">
+                                                    <ContentPresenter HorizontalAlignment="Stretch" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bg" Property="Background" Value="{StaticResource CyanSoftBrush}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                                        <Setter TargetName="Bg" Property="Background" Value="{StaticResource CyanSoftBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Style="{StaticResource Eyebrow}" Foreground="{StaticResource MutedBrush}" Text="{Binding Label}" />
+                                                <TextBlock Style="{StaticResource Mono}" Margin="0,4,0,0" Text="{Binding Value}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <TextBlock x:Name="Icon" Grid.Column="1" Text="{Binding Icon}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                                       FontSize="15" Margin="12,2,0,0" VerticalAlignment="Top" Foreground="{StaticResource MutedBrush}" />
+                                        </Grid>
+                                    </Button>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding StatusKey}" Value="Ok">
+                                            <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource GreenBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusKey}" Value="ImprovementPossible">
+                                            <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource AmberBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusKey}" Value="Problem">
+                                            <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource MagentaBrush}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusKey}" Value="Undetermined">
+                                            <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource SlateBrush}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </c:ChamferBorder>
             </Grid>
