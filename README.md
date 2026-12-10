@@ -62,6 +62,8 @@ Välj språk under Inställningar.
 1. Gå till [Releases](https://github.com/nattgud/NightSight/releases/latest).
 2. Ladda ner `NightSight-win-Setup.exe` och kör den. Ingen administratörsbehörighet behövs för installationen.
 
+**Vill du inte installera?** Ladda ner `NightSight-win-Portable.zip` i stället, packa upp den var du vill och kör `NightSight.exe`. Den portabla versionen uppdaterar sig själv på samma sätt. Inställningar och historik sparas ändå i `%APPDATA%\NightSight`.
+
 > Första gången kan Windows SmartScreen varna för att programmet är okänt. Välj **Mer information → Kör ändå**.
 
 **Krav:** Windows 10 eller 11, 64-bitars. Allt programmet behöver följer med.
@@ -85,7 +87,7 @@ NightSight letar efter nya versioner på GitHub och frågar innan något install
 | `%APPDATA%\NightSight` | Inställningar, historik över ändringar, loggar |
 | `%LOCALAPPDATA%\NightSightData` | Karantän för rensade filer, återställningskopia vid uppdatering |
 
-Avinstallera via **Inställningar → Appar → Installerade appar → NightSight**.
+Avinstallera via **Inställningar → Appar → Installerade appar → NightSight**. Den portabla versionen tar du bort genom att radera mappen.
 
 ---
 
@@ -125,6 +127,6 @@ En release skapas genom att pusha en tagg (`v1.2.3`). GitHub Actions bygger, tes
 - **Tools page** with shortcuts to useful built-in Windows tools and to installed maker apps (NVIDIA App, Armoury Crate, MSI Center, Lenovo Vantage and more).
 - **Swedish or English.**
 
-**Install:** download `NightSight-win-Setup.exe` from [Releases](https://github.com/nattgud/NightSight/releases/latest). Requires Windows 10 or 11, 64-bit. Updates are signed and verified, and roll back automatically if a new version fails to start.
+**Install:** download `NightSight-win-Setup.exe` from [Releases](https://github.com/nattgud/NightSight/releases/latest), or `NightSight-win-Portable.zip` if you prefer not to install (unzip anywhere and run `NightSight.exe`). Requires Windows 10 or 11, 64-bit. Updates are signed and verified, and roll back automatically if a new version fails to start.
 
 **Privacy:** no telemetry. The network is only used to check GitHub for updates and for the network tests during an analysis (ping and a short load test against Cloudflare).
