@@ -28,6 +28,41 @@ public class GameSessionTests : SwedishTest
     [Fact] public void Full_gpu_below_refresh_rate_is_struggling() => Assert.Equal(GameVerdict.GpuBound, RunFps(40, 60, 98, 45, 144, 4).Verdict);
     [Fact] public void Cpu_limited_but_above_refresh_rate_is_fine() => Assert.Equal(GameVerdict.Balanced, RunFps(55, 97, 60, 170, 144, 3).Verdict);
 
+    // CS 1.6-fallet med FPS: jämnt 98 mot standardtaket 100, en kärna för fullt.
+    [Fact]
+    public void Steady_fps_below_refresh_is_a_cap()
+    {
+        var r = RunFps(16, 98, 18, 98, 144, 1.1);
+        Assert.Equal(GameVerdict.Capped, r.Verdict);
+        Assert.Equal(100, r.FpsCap);
+        Assert.Contains(r.Advice, a => a.Contains("fps_max 144"));
+    }
+
+    [Fact]
+    public void Varying_fps_is_not_a_cap()
+    {
+        var start = DateTimeOffset.Now;
+        var samples = Enumerable.Range(0, 30).Select(i =>
+        {
+            var fps = i % 3 == 0 ? 60.0 : i % 3 == 1 ? 95 : 130;
+            return new GameSample(45, 97, 50, 55, 1000, 8000, 60, 60, false, 3, 200L << 20, 55, 300,
+                new FrameWindow((int)(fps * 10), 10, fps, fps * 0.8, 0, 20));
+        }).ToList();
+        var r = GameSessionTracker.Evaluate("game", start, start.AddMinutes(5), samples, 85, false, new GameContext(144, null));
+        Assert.NotEqual(GameVerdict.Capped, r.Verdict);
+    }
+
+    [Theory]
+    [InlineData(59.2, 60)]
+    [InlineData(71.5, 72)]  // V-Sync på halva 144 Hz
+    [InlineData(137.6, 138)] // Reflex-taket på 144 Hz
+    [InlineData(87, 87)]     // eget tak
+    public void Cap_is_named(double fps, int cap)
+    {
+        var w = Enumerable.Repeat(new FrameWindow((int)fps * 10, 10, fps, fps, 0, 20), 10).ToList();
+        Assert.Equal(cap, GameSessionTracker.DetectCap(w, 144));
+    }
+
     [Fact]
     public void Stutter_gets_advice()
     {

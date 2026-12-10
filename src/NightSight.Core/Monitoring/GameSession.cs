@@ -23,6 +23,9 @@ public enum GameVerdict
 
     /// <summary>Spelet är lätt för datorn (t.ex. äldre spel) och flyter.</summary>
     Light,
+
+    /// <summary>Bildfrekvensen låg jämnt under skärmens Hz: ett tak i spelet eller drivrutinen, inte datorn.</summary>
+    Capped,
 }
 
 /// <summary>Sammanfattning av en spelsession. Sparas i state.json (de senaste 20).</summary>
@@ -51,6 +54,9 @@ public sealed class GameSessionReport
     public int? Hitches { get; set; }
 
     public int? RefreshHz { get; set; }
+
+    /// <summary>Taket bildfrekvensen låg jämnt på (null om inget tak hittades).</summary>
+    public int? FpsCap { get; set; }
 
     /// <summary>Hur många kärnors arbete spelet själv gjorde (1,0 = en kärna för fullt).</summary>
     public double? GameCpuCores { get; set; }
@@ -285,6 +291,9 @@ public sealed class GameSessionTracker
         var target = refresh ?? 60;
         var smooth = fps is { } f && f >= target * 0.95;
 
+        // FPS-tak: bildfrekvensen ligger jämnt på samma nivå under skärmens Hz, och grafikkortet är inte fullt.
+        var cap = fpsKnown && !smooth && gpuFullShare < 0.5 && gpu is not >= 90 ? DetectCap(windows, refresh) : null;
+
         var r = new GameSessionReport
         {
             Game = game,
@@ -302,6 +311,7 @@ public sealed class GameSessionTracker
             FpsLow1 = low1,
             Hitches = hitches,
             RefreshHz = refresh,
+            FpsCap = cap,
             GameCpuCores = gameCores,
             GameRamMb = gameRam,
             GameVramMb = gameVram,
@@ -345,6 +355,38 @@ public sealed class GameSessionTracker
             r.Advice.Add(L.T(
                 "Kontrollera att laddaren sitter i – vissa bärbara datorer stänger av grafikkortet på batteri.",
                 "Make sure the charger is connected – some laptops turn off the graphics card on battery."));
+        }
+        else if (cap is { } capFps)
+        {
+            r.Verdict = GameVerdict.Capped;
+            r.Title = L.T($"Spelet har ett tak på {capFps} bilder per sekund", $"The game is capped at {capFps} frames per second");
+            r.Summary = L.T(fpsSv, fpsEn) + L.T(
+                "Bildfrekvensen låg jämnt på samma nivå hela tiden, medan datorn hade kapacitet över. " + loadSv + " Det är ett tak i spelet eller drivrutinen som sätter gränsen, inte datorn.",
+                $"The frame rate stayed steady at the same level the whole time while the PC had capacity to spare. A cap in the game or driver sets the limit, not the PC.");
+            if (refresh is { } hz && Math.Abs(capFps - hz / 2.0) <= 1)
+            {
+                r.Advice.Add(L.T(
+                    $"Taket är hälften av skärmens {hz} Hz, vilket är typiskt för V-Sync på halv frekvens. Välj vanlig V-Sync (eller G-Sync/FreeSync) i spelet i stället.",
+                    $"The cap is half the display's {hz} Hz, which is typical of half-rate V-Sync. Choose regular V-Sync (or G-Sync/FreeSync) in the game instead."));
+            }
+            if (string.Equals(game, "hl", StringComparison.OrdinalIgnoreCase))
+            {
+                r.Advice.Add(L.T(
+                    $"I Counter-Strike 1.6 och andra Half-Life-spel är taket 100 som standard. Öppna konsolen (tangenten under Esc) och skriv fps_max {target}.",
+                    $"In Counter-Strike 1.6 and other Half-Life games the cap is 100 by default. Open the console (the key below Esc) and type fps_max {target}."));
+            }
+            r.Advice.Add(L.T(
+                $"Vill du ha fler bilder per sekund – upp till skärmens {target} Hz – höj eller ta bort taket i spelets inställningar (ofta \"Max FPS\" eller \"Bildfrekvensgräns\"). Kontrollera även att inget tak är satt i NVIDIA-appen eller AMD Software.",
+                $"For more frames per second – up to the display's {target} Hz – raise or remove the cap in the game's settings (often \"Max FPS\" or \"Frame rate limit\"). Also check that no cap is set in the NVIDIA app or AMD Software."));
+            if (singleCore)
+            {
+                r.Advice.Add(L.T(
+                    "Att en processorkärna står nära 100 % är normalt här – spelet väntar aktivt på nästa bildruta. Det är ingen flaskhals.",
+                    "One processor core being near 100 % is normal here – the game actively waits for the next frame. It is not a bottleneck."));
+            }
+            r.Advice.Add(L.T(
+                "Är du nöjd med flytet behöver du inte ändra något – ett tak håller datorn tystare och svalare.",
+                "If you are happy with the smoothness you don't need to change anything – a cap keeps the PC quieter and cooler."));
         }
         else if (light && (smooth || (!fpsKnown && singleCore)))
         {
@@ -521,5 +563,33 @@ public sealed class GameSessionTracker
         }
 
         return r;
+    }
+
+    /// <summary>Vanliga tak i spel och drivrutiner.</summary>
+    private static readonly int[] CommonCaps = { 30, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300 };
+
+    /// <summary>
+    /// Ett tak: minst en minut mätt, och minst 80 % av mätperioderna ligger inom 4 % från medianen.
+    /// Taket namnges efter ett vanligt värde (eller skärmens Hz, halva Hz, eller Reflex-taket strax under Hz)
+    /// om medianen ligger strax under det – uppmätt FPS hamnar gärna lite under taket. Annars avrundat.
+    /// </summary>
+    internal static int? DetectCap(IReadOnlyList<FrameWindow> windows, int? refreshHz)
+    {
+        if (windows.Count < 6) return null;
+        var sorted = windows.Select(w => w.Fps).OrderBy(x => x).ToArray();
+        var median = sorted[sorted.Length / 2];
+        if (median < 20) return null;
+        var steady = sorted.Count(x => Math.Abs(x - median) <= median * 0.04) / (double)sorted.Length;
+        if (steady < 0.8) return null;
+
+        var candidates = new List<int>(CommonCaps);
+        if (refreshHz is { } hz)
+        {
+            candidates.Add(hz);
+            candidates.Add(hz / 2);
+            candidates.Add((int)Math.Round(hz - hz * hz / 3600.0)); // NVIDIA Reflex med G-Sync, t.ex. 138 på 144 Hz
+        }
+        var known = candidates.Where(c => median >= c * 0.97 && median <= c * 1.01).OrderBy(c => Math.Abs(c - median)).ToList();
+        return known.Count > 0 ? known[0] : (int)Math.Round(median);
     }
 }

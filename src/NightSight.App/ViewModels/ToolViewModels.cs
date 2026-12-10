@@ -489,6 +489,7 @@ public sealed class GameSessionItem
     public string VerdictText => Report.Verdict switch
     {
         GameVerdict.Light => L.T("LÄTT FÖR DATORN", "LIGHT FOR THE PC"),
+        GameVerdict.Capped => L.T("FPS-TAK", "FPS CAP"),
         GameVerdict.GpuBound => L.T("GRAFIKKORTET MAXAT", "GPU MAXED OUT"),
         GameVerdict.CpuBound => L.T("PROCESSORN BEGRÄNSAR", "CPU LIMITED"),
         GameVerdict.Headroom => L.T("KAPACITET ÖVER", "HEADROOM LEFT"),
@@ -499,7 +500,7 @@ public sealed class GameSessionItem
     /// <summary>Färg: grönt = kan höja, gult = gränsfall, magenta = sänk, grått = okänt.</summary>
     public string VerdictBrushKey => Report.Verdict switch
     {
-        GameVerdict.Headroom or GameVerdict.Light => "GreenBrush",
+        GameVerdict.Headroom or GameVerdict.Light or GameVerdict.Capped => "GreenBrush",
         GameVerdict.GpuBound when Smooth => "CyanBrush",
         GameVerdict.Balanced => "CyanBrush",
         GameVerdict.GpuBound => "AmberBrush",
