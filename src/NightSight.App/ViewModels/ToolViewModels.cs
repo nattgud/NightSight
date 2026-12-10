@@ -46,6 +46,8 @@ public sealed partial class MonitorViewModel : ObservableObject
     public ObservableCollection<MonitorAlert> Alerts { get; } = new();
     public ObservableCollection<GameSessionItem> Sessions { get; } = new();
     [ObservableProperty] private string? _currentGame;
+    [ObservableProperty] private string _gameProgress = "";
+    [ObservableProperty] private string? _tooShortText;
     [ObservableProperty] private bool _hasSessions;
 
     /// <summary>Uppdatera bara graferna när fönstret syns (sparar processorkraft).</summary>
@@ -75,6 +77,7 @@ public sealed partial class MonitorViewModel : ObservableObject
         if (svc is null)
         {
             CurrentGame = null;
+            TooShortText = null;
             CpuText = MemText = GpuText = CpuTempText = GpuTempText = "–";
             CpuSeries = MemSeries = GpuSeries = TempSeries = GpuTempSeries = Array.Empty<double?>();
             return;
@@ -95,7 +98,32 @@ public sealed partial class MonitorViewModel : ObservableObject
             GpuTempText = l.GpuTempC is { } t ? $"{t:0} °C" : L.T("Kunde inte läsas", "Could not be read");
         }
         CurrentGame = svc.CurrentGame;
+        GameProgress = ProgressText(svc.GameMeasured);
+        TooShortText = ShortText(svc.LastTooShortGame);
         RefreshAlerts();
+    }
+
+    private static string Duration(int seconds) =>
+        seconds < 60 ? $"{seconds} s" : $"{seconds / 60}:{seconds % 60:00}";
+
+    /// <summary>Hur långt mätningen har kommit, så att man vet hur länge till man behöver spela.</summary>
+    private static string ProgressText(int measured)
+    {
+        var needed = GameSessionTracker.MinSamples;
+        if (measured == 0) return L.T("startar mätningen…", "starting measurement…");
+        if (measured >= needed) return L.T("klar för bedömning – rapporten kommer när du slutar spela", "ready – the report appears when you stop playing");
+        return L.T($"mäter {Duration(measured * 10)} av {Duration(needed * 10)}", $"measuring {Duration(measured * 10)} of {Duration(needed * 10)}");
+    }
+
+    /// <summary>Besked när senaste spelet var för kort – annars syns ingenting och det ser ut som om inget hände.</summary>
+    private string? ShortText(ShortSession? s)
+    {
+        if (s is null || CurrentGame is not null) return null;
+        if (Sessions.Count > 0 && Sessions[0].Report.End >= s.End) return null;
+        var minutes = Math.Max(1, (int)Math.Round((s.End - s.Start).TotalMinutes));
+        var need = (int)Math.Ceiling(GameSessionTracker.MinimumPlayTime.TotalMinutes);
+        return L.T($"Senaste spelet ({s.Game}, ca {minutes} min i helskärm i ett sträck) var för kort för en bedömning. Spela minst {need} minuter i helskärm utan att lämna spelet – en kort alt-tab går bra.",
+                   $"The last game ({s.Game}, about {minutes} min in full screen in one go) was too short for an assessment. Play at least {need} minutes in full screen without leaving the game – a quick alt-tab is fine.");
     }
 
     private void RefreshSessions()

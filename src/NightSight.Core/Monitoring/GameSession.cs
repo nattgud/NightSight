@@ -1,3 +1,4 @@
+using Serilog;
 using NightSight.Core.Platform.Windows;
 
 namespace NightSight.Core.Monitoring;
@@ -59,6 +60,9 @@ public readonly record struct GameSample(
 /// Följer spelsessioner (ett program i helskärm) och avgör efteråt om datorn har kapacitet över
 /// eller kämpar. Ren logik utan systemanrop, så den kan testas med påhittade värden.
 /// </summary>
+/// <summary>En spelsession som tog slut innan det fanns tillräckligt med mätningar.</summary>
+public sealed record ShortSession(string Game, DateTimeOffset Start, DateTimeOffset End);
+
 public sealed class GameSessionTracker
 {
     /// <summary>De första mätningarna hoppas över – laddningsskärmar ger missvisande värden.</summary>
@@ -67,8 +71,11 @@ public sealed class GameSessionTracker
     /// <summary>Minst så här många mätningar (à 10 s) efter uppvärmningen för en bedömning.</summary>
     public const int MinSamples = 12;
 
-    /// <summary>Så många mätningar utan helskärm innan sessionen räknas som slut.</summary>
-    public const int EndAfterMisses = 2;
+    /// <summary>Så många mätningar utan helskärm innan sessionen räknas som slut (30 s – tål en kort alt-tab).</summary>
+    public const int EndAfterMisses = 3;
+
+    /// <summary>Kortaste speltid i helskärm, i ett sträck, för en bedömning.</summary>
+    public static TimeSpan MinimumPlayTime => TimeSpan.FromSeconds((WarmupSamples + MinSamples) * 10);
 
     /// <summary>Program som ofta körs i helskärm men inte är spel.</summary>
     public static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase)
@@ -99,6 +106,12 @@ public sealed class GameSessionTracker
     public string? CurrentGame => _game;
 
     public bool IsActive => _game is not null;
+
+    /// <summary>Antal mätningar som räknas i pågående session (efter uppvärmningen).</summary>
+    public int Measured => _samples.Count;
+
+    /// <summary>Senaste session som var för kort för en bedömning, eller null.</summary>
+    public ShortSession? LastTooShort { get; private set; }
 
     /// <summary>
     /// Matar in en mätning. Returnerar en rapport när en session just har tagit slut och var lång nog.
@@ -139,6 +152,7 @@ public sealed class GameSessionTracker
         _misses = 0;
         _seen = 0;
         _samples.Clear();
+        Log.Information("Spelsession börjar: {Game}", app.Name);
     }
 
     private void Add(DateTimeOffset now, GameSample s)
@@ -156,7 +170,14 @@ public sealed class GameSessionTracker
         var samples = _samples.ToList();
         _game = null;
         _samples.Clear();
-        if (samples.Count < MinSamples) return null;
+        if (samples.Count < MinSamples)
+        {
+            Log.Information("Spelsession {Game} slut efter {Minutes:0.0} min – för kort för en bedömning ({Count} av {Min} mätningar)",
+                game, (end - start).TotalMinutes, samples.Count, MinSamples);
+            LastTooShort = new ShortSession(game, start, end);
+            return null;
+        }
+        LastTooShort = null;
         return Evaluate(game, start, end, samples, _gpuTempLimit(), _hybridGraphics);
     }
 

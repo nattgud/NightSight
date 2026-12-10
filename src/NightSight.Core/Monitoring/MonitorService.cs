@@ -67,6 +67,11 @@ public sealed class MonitorService : IDisposable
     /// <summary>Spelet som körs just nu (null om inget).</summary>
     public string? CurrentGame => _games.CurrentGame;
 
+    /// <summary>Mätningar i pågående spelsession (efter uppvärmningen).</summary>
+    public int GameMeasured => _games.Measured;
+
+    public ShortSession? LastTooShortGame => _games.LastTooShort;
+
     /// <summary>Sensorerna, för hårdvarusidans fläktar och klockor (samma instans, ingen dubbel drivrutin).</summary>
     public ISensorReader Sensors => _sensors;
 

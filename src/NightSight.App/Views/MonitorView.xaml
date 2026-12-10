@@ -73,14 +73,18 @@
                                 Visibility="{Binding CurrentGame, Converter={StaticResource Visible}}">
                         <Ellipse Width="8" Height="8" Fill="{StaticResource GreenBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
                         <TextBlock Style="{StaticResource Mono}" Foreground="{StaticResource GreenBrush}" FontSize="11">
-                            <Run Text="{c:T Sv='SPEL PÅGÅR:', En='GAME RUNNING:'}" /> <Run Text="{Binding CurrentGame, Mode=OneWay}" />
+                            <Run Text="{c:T Sv='SPEL PÅGÅR:', En='GAME RUNNING:'}" /> <Run Text="{Binding CurrentGame, Mode=OneWay}" /> <Run Text="·" Foreground="{StaticResource MutedBrush}" /> <Run Text="{Binding GameProgress, Mode=OneWay}" Foreground="{StaticResource MutedBrush}" />
                         </TextBlock>
                     </StackPanel>
                 </Grid>
+                <c:ChamferBorder Style="{StaticResource InsetCard}" Padding="18,16" Margin="0,0,0,10" Accent="{StaticResource AmberBrush}"
+                                 Visibility="{Binding TooShortText, Converter={StaticResource Visible}}">
+                    <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" Text="{Binding TooShortText}" />
+                </c:ChamferBorder>
                 <c:ChamferBorder Style="{StaticResource InsetCard}" Padding="18,16"
                                  Visibility="{Binding HasSessions, Converter={StaticResource Visible}, ConverterParameter=invert}">
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
-                               Text="{c:T Sv='Spela en stund i helskärm med övervakningen på. Efteråt visas här om datorn hade kapacitet över (då kan du höja grafiken) eller om den kämpade (då bör du sänka något) – och vad du i så fall ska ändra.', En='Play for a while in full screen with monitoring on. Afterwards this shows whether the PC had capacity to spare (then you can raise the graphics) or was struggling (then you should lower something) – and what to change.'}" />
+                               Text="{c:T Sv='Spela minst 3 minuter i helskärm med övervakningen på. Efteråt visas här om datorn hade kapacitet över (då kan du höja grafiken) eller om den kämpade (då bör du sänka något) – och vad du i så fall ska ändra.', En='Play for at least 3 minutes in full screen with monitoring on. Afterwards this shows whether the PC had capacity to spare (then you can raise the graphics) or was struggling (then you should lower something) – and what to change.'}" />
                 </c:ChamferBorder>
                 <ItemsControl ItemsSource="{Binding Sessions}">
                     <ItemsControl.ItemTemplate>
