@@ -240,9 +240,29 @@ public sealed partial class NetworkViewModel : ObservableObject
 
     [ObservableProperty] private bool _pingRunning;
     [ObservableProperty] private bool _bloatRunning;
+    [ObservableProperty] private bool _exposureRunning;
+    [ObservableProperty] private FindingItem? _exposureResult;
     [ObservableProperty] private string _bloatProgress = "";
     [ObservableProperty] private FindingItem? _pingResult;
     [ObservableProperty] private FindingItem? _bloatResult;
+
+    [RelayCommand]
+    private async Task RunExposure()
+    {
+        if (ExposureRunning) return;
+        var check = _services.Checks.OfType<ExposureTestCheck>().FirstOrDefault();
+        if (check is null) return;
+        ExposureRunning = true;
+        try
+        {
+            var r = await check.RunAsync();
+            ExposureResult = new FindingItem(r, null) { IsExpanded = true };
+        }
+        finally
+        {
+            ExposureRunning = false;
+        }
+    }
 
     [RelayCommand]
     private async Task RunPing()

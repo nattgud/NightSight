@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 
 namespace NightSight.Core.Platform;
 
@@ -186,8 +187,47 @@ public sealed record PingStats(int Sent, int Received, double AverageMs, double 
     public double LossPercent => Sent == 0 ? 0 : 100.0 * (Sent - Received) / Sent;
 }
 
+public enum WifiEncryption { Unknown, Open, Wep, OldWpa, Good }
+
+public sealed record WifiNetwork(string Name, WifiEncryption Encryption, bool AutoConnect);
+
+/// <summary>Current är null om datorn inte använder Wi-Fi eller om Windows nekar läsning.</summary>
+public sealed record WifiSecurityInfo(WifiNetwork? Current, IReadOnlyList<WifiNetwork> Saved);
+
+/// <summary>Manual = inskriven på datorn, annars utdelad av routern.</summary>
+public sealed record DnsServer(IPAddress Address, string Adapter, bool Manual);
+
+public sealed record TcpConnection(int Pid, IPAddress Remote, int RemotePort);
+
+public sealed record PortMapping(int ExternalPort, int InternalPort, string Protocol, string Client, string Description, bool Enabled = true);
+
+/// <summary>Answered = routern svarade på UPnP.</summary>
+public sealed record RouterPorts(bool Answered, IReadOnlyList<PortMapping> Open, IPAddress? LocalAddress);
+
+public enum SiteTrust { Genuine, Fake, NoAnswer }
+
+/// <summary>Test som går ut på nätverket. Får bara köras när användaren startar det.</summary>
+public interface IRouterProbe
+{
+    Task<RouterPorts> GetOpenPortsAsync(CancellationToken ct);
+    Task<SiteTrust> CheckSiteAsync(string host, CancellationToken ct);
+}
+
+/// <summary>WearPercent är diskens egen uppgift om hur stor del av livslängden som är förbrukad (null om okänt).</summary>
+public sealed record SsdInfo(int Index, string Name, int? WearPercent, double? WrittenTb, long? WrittenSinceBoot);
+
+public interface ISsdApi
+{
+    IReadOnlyList<SsdInfo> Read();
+    long? TotalWrittenSinceBoot();
+}
+
 public interface INetworkApi
 {
+    WifiSecurityInfo GetWifiSecurity() => new(null, []);
+    IReadOnlyList<DnsServer> GetDnsServers() => [];
+    IReadOnlyList<TcpConnection> GetConnections() => [];
+
     IReadOnlyList<NetAdapter> GetActiveAdapters();
     WifiInfo? GetWifiInfo();
 
@@ -258,6 +298,9 @@ public sealed class SystemContext
     public required IGpuApi Gpu { get; init; }
     public required IClock Clock { get; init; }
     public IProcessInspector Inspector { get; init; } = NullProcessInspector.Instance;
+
+    public ISsdApi? Ssd { get; init; }
+    public IRouterProbe? Router { get; init; }
 
     private MachineInfo? _machine;
 

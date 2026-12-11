@@ -10,7 +10,7 @@ using NightSight.Core.Models;
 
 namespace NightSight.App.ViewModels;
 
-/// <summary>En av de fyra automatiska åtgärderna (Fas 1).</summary>
+/// <summary>En av de automatiska åtgärderna (Fas 1).</summary>
 public sealed partial class AutoFixItem : ObservableObject
 {
     private readonly AutoFixViewModel _owner;
@@ -29,6 +29,7 @@ public sealed partial class AutoFixItem : ObservableObject
     [ObservableProperty] private CheckStatus? _status;
     [ObservableProperty] private string _statusText = L.T("Kör analysen för att se om något behöver ändras.", "Run the analysis to see whether anything needs changing.");
     [ObservableProperty] private bool _canFix;
+    [ObservableProperty] private bool _canKeep;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isHighlighted;
 
@@ -37,10 +38,14 @@ public sealed partial class AutoFixItem : ObservableObject
         Status = r?.Status;
         StatusText = r?.Summary ?? L.T("Kör analysen för att se om något behöver ändras.", "Run the analysis to see whether anything needs changing.");
         CanFix = r?.AutoFixAvailable == true;
+        CanKeep = CanFix && Check.Id == "chrome-ai";
     }
 
     [RelayCommand]
     private Task Preview() => _owner.RunFixAsync(this);
+
+    [RelayCommand]
+    private Task Keep() => _owner.KeepChromeAiAsync(this);
 }
 
 public sealed partial class AutoFixViewModel : ObservableObject
@@ -48,8 +53,12 @@ public sealed partial class AutoFixViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly AnalysisState _analysis;
 
+    internal static readonly string[] Ids = ["refresh-rate", "game-mode", "power-plan", "temp-files", "chrome-ai"];
+
     private static readonly Dictionary<string, string> Descriptions = new()
     {
+        ["chrome-ai"] = L.T("Stänger av Chromes lokala AI-modell med Googles egen inställning. Chrome tar då bort modellen (flera GB) och laddar inte ner den igen. Vill du ha den kvar väljer du Behåll.",
+            "Turns off Chrome's local AI model with Google's own setting. Chrome then removes the model (several GB) and does not download it again. Choose Keep if you want to keep it."),
         ["refresh-rate"] = L.T("Ställer in den högsta uppdateringsfrekvens skärmen klarar vid nuvarande upplösning. Testas först, och du får 15 sekunder att bekräfta – annars återställs den.",
             "Sets the highest refresh rate the display supports at the current resolution. It is tested first, and you get 15 seconds to confirm – otherwise it is reverted."),
         ["game-mode"] = L.T("Slår på Spelläge i Windows, som prioriterar spelet och pausar vissa bakgrundsjobb medan du spelar.",
@@ -64,7 +73,7 @@ public sealed partial class AutoFixViewModel : ObservableObject
     {
         _services = services;
         _analysis = analysis;
-        foreach (var id in new[] { "refresh-rate", "game-mode", "power-plan", "temp-files" })
+        foreach (var id in AutoFixViewModel.Ids)
         {
             var check = services.Checks.FirstOrDefault(c => c.Id == id && c.CanAutoFix);
             if (check is not null) Items.Add(new AutoFixItem(this, check, Descriptions[id]));
@@ -86,6 +95,15 @@ public sealed partial class AutoFixViewModel : ObservableObject
     private void Sync()
     {
         foreach (var i in Items) i.Update(_analysis.ResultFor(i.Check.Id));
+    }
+
+    /// <summary>Användaren vill ha kvar Chromes AI-modell: fyndet slutar visas som en förbättring.</summary>
+    public async Task KeepChromeAiAsync(AutoFixItem item)
+    {
+        var s = _services.Settings;
+        s.KeepChromeAi = true;
+        _services.SaveSettings(s);
+        await _analysis.RefreshAsync(item.Check.Id);
     }
 
     public async Task RunFixAsync(AutoFixItem item)
@@ -213,7 +231,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         try
         {
             var errors = await Task.Run(() => _services.Changes.UndoAllAsync());
-            foreach (var id in new[] { "refresh-rate", "game-mode", "power-plan", "temp-files" }) await _analysis.RefreshAsync(id);
+            foreach (var id in AutoFixViewModel.Ids) await _analysis.RefreshAsync(id);
             if (errors.Count == 0) DialogHost.Message(L.T("Klart", "Done"), L.T("Alla ändringar är återställda.", "All changes have been reverted."), MessageKind.Success);
             else DialogHost.Message(L.T("Vissa ändringar kunde inte ångras", "Some changes could not be undone"), string.Join("\n", errors), MessageKind.Warning);
         }

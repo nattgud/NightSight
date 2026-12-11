@@ -20,6 +20,7 @@ public enum AlertKind
     GameSession,
     Security,
     DailyCheck,
+    DiskWrites,
 }
 
 public sealed record MonitorAlert(
@@ -34,6 +35,9 @@ public sealed record MonitorAlert(
 public sealed record ProcessCpu(int Pid, string Name, double Percent);
 
 public sealed record ProcessMemory(int Pid, string Name, long PrivateBytes);
+
+/// <summary>Hur mycket processen har skrivit sedan den startade.</summary>
+public sealed record ProcessWrites(int Pid, long Created, string Name, long Bytes);
 
 public sealed record ProcessGpu(int Pid, string Name, double Percent);
 
@@ -70,6 +74,11 @@ public interface IMonitorProbe
     IReadOnlyList<ProcessCpu> ProcessCpu();
 
     IReadOnlyList<ProcessMemory> ProcessMemory();
+
+    IReadOnlyList<ProcessWrites> ProcessWrites() => [];
+
+    /// <summary>Hur mycket som skrivits till alla SSD-diskar sedan datorn startade, null om okänt.</summary>
+    long? SsdWritten() => null;
 
     /// <summary>Grafikkortsbelastning per process sedan förra anropet. Tom om räknarna saknas.</summary>
     IReadOnlyList<ProcessGpu> ProcessGpu();

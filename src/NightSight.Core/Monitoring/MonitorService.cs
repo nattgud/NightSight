@@ -179,6 +179,7 @@ public sealed class MonitorService : IDisposable
         if (tick % MemoryEveryTicks == 0)
         {
             alerts.AddRange(_engine.EvaluateMemory(now, mem, _probe.ProcessMemory()));
+            alerts.AddRange(_engine.EvaluateWrites(now, _probe.ProcessWrites(), _probe.SsdWritten()));
         }
         if (idle && tick % GpuEveryTicks == 0)
         {

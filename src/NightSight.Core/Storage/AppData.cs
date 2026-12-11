@@ -34,6 +34,8 @@ public sealed class AppSettings
     public string? Language { get; set; }
     public bool StartWithWindows { get; set; }
     public bool LaptopHighPerformanceOnAc { get; set; }
+    /// <summary>Användaren har valt att behålla Chromes lokala AI-modell.</summary>
+    public bool KeepChromeAi { get; set; }
     public int DriverAgeWarningDays { get; set; } = 183;
     public int UptimeWarningDays { get; set; } = 7;
     public double DiskWarningPercent { get; set; } = 85;

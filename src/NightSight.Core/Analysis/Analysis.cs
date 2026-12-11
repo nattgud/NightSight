@@ -21,6 +21,7 @@ public static class CheckCatalog
             new GameModeCheck(ctx),
             new PowerPlanCheck(ctx, settings),
             new TempFilesCheck(elevated),
+            new ChromeAiCheck(ctx, settings, elevated),
 
             // Hårdvara och BIOS
             new RamSpeedCheck(ctx),
@@ -40,6 +41,7 @@ public static class CheckCatalog
             new GamesOnHddCheck(ctx, games),
             new DiskSpaceCheck(ctx, settings),
             new DiskHealthCheck(ctx),
+            new SsdWearCheck(ctx),
             new CleanableSpaceCheck(ctx),
 
             // Drivrutiner och system
@@ -71,7 +73,14 @@ public static class CheckCatalog
             new DiskErrorCheck(ctx),
             new DefenderThreatsCheck(ctx),
 
+            // Är datorn öppen utåt? (läser bara)
+            new RemoteAccessCheck(ctx),
+            new DnsServersCheck(ctx),
+            new WifiSecurityCheck(ctx),
+            new ExposureTestCheck(ctx),
+
             // Dolda hot (läser bara)
+            new TrafficCheck(ctx),
             new MasqueradeCheck(ctx),
             new SuspiciousAutostartCheck(ctx),
             new NetworkRedirectCheck(ctx),

@@ -13,7 +13,17 @@ public sealed class NetworkApi : INetworkApi
 
     private readonly IWmi _wmi;
 
-    public NetworkApi(IWmi wmi) => _wmi = wmi;
+    private readonly IRegistry _registry;
+
+    public NetworkApi(IWmi wmi, IRegistry registry)
+    {
+        _wmi = wmi;
+        _registry = registry;
+    }
+
+    public WifiSecurityInfo GetWifiSecurity() => WifiSecurityReader.Read();
+    public IReadOnlyList<DnsServer> GetDnsServers() => ConnectionReader.Dns(_registry);
+    public IReadOnlyList<TcpConnection> GetConnections() => ConnectionReader.Tcp();
 
     public IReadOnlyList<NetAdapter> GetActiveAdapters()
     {

@@ -126,6 +126,70 @@ public sealed class MonitorEngine
         return alerts;
     }
 
+    /// <summary>Gränser för skrivningar: en vanlig SSD tål omkring 150 GB om dagen i fem år.</summary>
+    public const long DailyWriteLimit = 150L * 1000 * 1000 * 1000;
+    private const long BusyHour = 5L * 1000 * 1000 * 1000;
+    private const int MinBusyHours = 6;
+
+    /// <summary>Program som skriver mycket när de laddar ner spel eller uppdateringar.</summary>
+    private static readonly HashSet<string> WriteIgnore = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "System", "Registry", "Memory Compression", "MsMpEng", "TiWorker", "TrustedInstaller",
+        "steam", "EpicGamesLauncher", "EADesktop", "EABackgroundService", "Battle.net", "Agent", "GalaxyClient", "upc", "GamingServices",
+    };
+
+    private sealed record WriteHour(DateTimeOffset Start, Dictionary<string, long> Programs) { public long Ssd { get; set; } }
+
+    private readonly List<WriteHour> _writeHours = new();
+    private Dictionary<(int, long), long>? _lastWrites;
+    private long? _lastSsd;
+
+    /// <summary>
+    /// Program som skriver onormalt mycket till en SSD under ett dygn. Kräver att skrivandet pågår under många timmar
+    /// (en stor installation räknas inte) och att SSD-diskarna själva har tagit emot minst lika mycket.
+    /// </summary>
+    public IReadOnlyList<MonitorAlert> EvaluateWrites(DateTimeOffset now, IReadOnlyList<ProcessWrites> processes, long? ssdWritten)
+    {
+        if (ssdWritten is not { } ssd || processes.Count == 0) return [];
+        var last = _lastWrites;
+        var lastSsd = _lastSsd;
+        _lastWrites = processes.ToDictionary(p => (p.Pid, p.Created), p => p.Bytes);
+        _lastSsd = ssd;
+        if (last is null || lastSsd is null) return [];
+
+        _writeHours.RemoveAll(h => now - h.Start >= TimeSpan.FromHours(24) || h.Start > now);
+        if (_writeHours.Count == 0 || now - _writeHours[^1].Start >= TimeSpan.FromHours(1)) _writeHours.Add(new WriteHour(now, new(StringComparer.OrdinalIgnoreCase)));
+        var hour = _writeHours[^1];
+        hour.Ssd += Math.Max(0, ssd - lastSsd.Value);
+        foreach (var p in processes)
+        {
+            var delta = p.Bytes - last.GetValueOrDefault((p.Pid, p.Created));
+            if (delta > 0 && !WriteIgnore.Contains(p.Name)) hour.Programs[p.Name] = hour.Programs.GetValueOrDefault(p.Name) + delta;
+        }
+
+        var alerts = new List<MonitorAlert>();
+        var ssdTotal = _writeHours.Sum(h => h.Ssd);
+        foreach (var name in hour.Programs.Keys)
+        {
+            var perHour = _writeHours.Select(h => h.Programs.GetValueOrDefault(name)).ToList();
+            var total = perHour.Sum();
+            if (total < DailyWriteLimit || perHour.Count(b => b >= BusyHour) < MinBusyHours || ssdTotal < total) continue;
+            if (!_throttle.ShouldAlert("write:" + name.ToLowerInvariant(), now, TimeSpan.FromDays(7))) continue;
+            var gb = total / 1e9;
+            alerts.Add(new MonitorAlert("write:" + name, AlertKind.DiskWrites,
+                L.T($"{name} skriver mycket till disken", $"{name} writes a lot to the disk"),
+                L.T($"{name}.exe har skrivit omkring {gb:0} GB det senaste dygnet. Fortsätter det varje dag slits en SSD ut i förtid.",
+                    $"{name}.exe has written about {gb:0} GB in the last 24 hours. If that continues every day, an SSD wears out early."),
+                new[]
+                {
+                    L.T("Om du vet varför (t.ex. videoredigering, inspelning eller en stor nedladdning) och det är tillfälligt kan du bortse från detta.", "If you know why (e.g. video editing, recording or a large download) and it is temporary, you can ignore this."),
+                    L.T("Annars: leta i programmets inställningar efter loggning, cache eller ständig inspelning och stäng av det.", "Otherwise: look in the program's settings for logging, cache or constant recording and turn it off."),
+                    L.T("Uppdatera programmet – onormalt skrivande är ofta ett fel som rättas.", "Update the program – abnormal writing is often a bug that gets fixed."),
+                }, now));
+        }
+        return alerts;
+    }
+
     /// <summary>Grafikkortet arbetar i vila på grund av ett okänt program utan fönster (t.ex. kryptominering).</summary>
     public IReadOnlyList<MonitorAlert> EvaluateGpu(DateTimeOffset now, bool computerIdle, IReadOnlyList<ProcessGpu> processes, Func<int, bool> hasVisibleWindow)
     {

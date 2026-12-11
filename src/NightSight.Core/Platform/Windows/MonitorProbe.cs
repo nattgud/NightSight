@@ -119,6 +119,12 @@ public sealed class MonitorProbe : IMonitorProbe
     public IReadOnlyList<ProcessMemory> ProcessMemory() =>
         ReadProcesses().Where(p => p.Pid != 0).Select(p => new ProcessMemory(p.Pid, p.Name, p.PrivateBytes)).ToList();
 
+    public IReadOnlyList<ProcessWrites> ProcessWrites() =>
+        ReadProcesses().Where(p => p.Pid != 0).Select(p => new ProcessWrites(p.Pid, p.CreateTime, p.Name, p.WrittenBytes)).ToList();
+
+    private readonly SsdApi _ssd = new();
+    public long? SsdWritten() => _ssd.TotalWrittenSinceBoot();
+
     public IReadOnlyList<ProcessGpu> ProcessGpu()
     {
         if (_gpuCountersMissing) return Array.Empty<ProcessGpu>();
@@ -254,7 +260,7 @@ public sealed class MonitorProbe : IMonitorProbe
 
     // ---- processlistan ----
 
-    internal sealed record RawProcess(int Pid, string Name, long CreateTime, long CpuTime100ns, long PrivateBytes);
+    internal sealed record RawProcess(int Pid, string Name, long CreateTime, long CpuTime100ns, long PrivateBytes, long WrittenBytes);
 
     private static List<RawProcess> ReadProcesses()
     {
@@ -282,7 +288,7 @@ public sealed class MonitorProbe : IMonitorProbe
     }
 
     // Offsets i SYSTEM_PROCESS_INFORMATION för 64-bitars Windows.
-    private const int OffNext = 0, OffCreate = 32, OffUser = 40, OffKernel = 48, OffNameLen = 56, OffNameBuf = 64, OffPid = 80, OffPrivate = 200;
+    private const int OffNext = 0, OffCreate = 32, OffUser = 40, OffKernel = 48, OffNameLen = 56, OffNameBuf = 64, OffPid = 80, OffPrivate = 200, OffWritten = 240;
 
     private static List<RawProcess> Parse(IntPtr buf)
     {
@@ -299,7 +305,7 @@ public sealed class MonitorProbe : IMonitorProbe
             var create = Marshal.ReadInt64(p, OffCreate);
             var cpu = Marshal.ReadInt64(p, OffUser) + Marshal.ReadInt64(p, OffKernel);
             var priv = Marshal.ReadInt64(p, OffPrivate);
-            list.Add(new RawProcess(pid, name, create, cpu, priv));
+            list.Add(new RawProcess(pid, name, create, cpu, priv, Marshal.ReadInt64(p, OffWritten)));
             if (next == 0) break;
             p += next;
         }

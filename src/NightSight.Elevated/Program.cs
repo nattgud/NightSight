@@ -10,11 +10,13 @@ namespace NightSight.Elevated;
 
 /// <summary>
 /// Minimal hjälpprocess som körs med administratörsbehörighet efter UAC-godkännande.
-/// Den tar bara emot två fasta kommandon, ett GUID och språket ("sv" eller "en"). Inga sökvägar eller andra argument accepteras.
+/// Den tar bara emot ett av några fasta kommandon, ett GUID och språket ("sv" eller "en"). Inga sökvägar eller andra argument accepteras.
 ///   clean-windows-temp   &lt;guid&gt;  – flyttar gamla, olåsta filer i C:\Windows\Temp till skyddad karantän
 ///   restore-windows-temp &lt;guid&gt;  – flyttar tillbaka dem
 ///   install-fps          &lt;guid&gt;  – installerar FPS-mätaren i %ProgramFiles%\NightSight och dess schemalagda uppgift
 ///   remove-fps           &lt;guid&gt;  – tar bort dem
+///   chrome-ai-off        &lt;guid&gt;  – stänger av Chromes lokala AI-modell via Googles egen policy
+///   chrome-ai-restore    &lt;guid&gt;  – tar bort policyn igen, om det var NightSight som satte den
 /// </summary>
 internal static class Program
 {
@@ -73,6 +75,14 @@ internal static class Program
                 {
                     FpsInstaller.Remove();
                     WriteResult(opDir, new ElevatedResult { Success = true, Message = L.T("FPS-mätningen är avstängd.", "FPS measurement is turned off.") });
+                    return 0;
+                }
+                case "chrome-ai-off" or "chrome-ai-restore":
+                {
+                    using var machine = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+                    if (args[0] == "chrome-ai-off") ChromeAiPolicy.Block(machine);
+                    else ChromeAiPolicy.Restore(machine);
+                    WriteResult(opDir, new ElevatedResult { Success = true, Message = L.T("Chromes inställning är ändrad.", "Chrome's setting has been changed.") });
                     return 0;
                 }
                 default:

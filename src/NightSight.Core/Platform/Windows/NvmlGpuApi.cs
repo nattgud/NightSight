@@ -195,10 +195,12 @@ public static class WindowsSystem
             Processes = new ProcessApi(),
             Drives = new DriveApi(),
             Files = new FileSystemApi(),
-            Network = new NetworkApi(wmi),
+            Network = new NetworkApi(wmi, new RegistryAccess()),
             Gpu = new NvmlGpuApi(),
             Clock = new SystemClock(),
             Inspector = new ProcessInspector(),
+            Ssd = new SsdApi(),
+            Router = new RouterProbe(),
         };
     }
 }

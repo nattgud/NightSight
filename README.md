@@ -11,14 +11,15 @@ Programmet är gjort för dig som spelar men inte vill gräva i inställningar o
 ## Vad NightSight gör
 
 ### Analys
-Ett klick går igenom närmare 40 saker och sorterar dem i *Problem*, *Kan förbättras* och *OK*:
+Ett klick går igenom drygt 40 saker och sorterar dem i *Problem*, *Kan förbättras* och *OK*:
 
 - **Prestanda** – energischema, spelläge, skärmens uppdateringsfrekvens, VRR/G-Sync/FreeSync, om skärmen sitter i rätt uttag, Resizable BAR, PCIe-länk, minnets hastighet och kanaler, program som startar med Windows.
 - **Stabilitet** – blåskärmar, krascher i grafikdrivrutinen, hårdvarufel (WHEA) och diskfel från Windows loggar, översatt till vad de faktiskt betyder.
 - **Drivrutiner** – grafikdrivrutinens och chipsetets ålder, väntande omstarter.
-- **Lagring** – diskarnas hälsa, ledigt utrymme, spel som ligger på långsam hårddisk, filer som kan rensas.
+- **Lagring** – diskarnas hälsa, SSD-slitage, ledigt utrymme, spel som ligger på långsam hårddisk, filer som kan rensas.
 - **Säkerhet** – Microsoft Defender, hot som hittats de senaste 30 dagarna, minnesintegritet.
 - **Nätverk** – trådat eller trådlöst, Wi-Fi-signal, länkhastighet, ping och bufferbloat (fördröjning när linan är belastad).
+- **Är datorn öppen utåt?** – kvarglömda fjärrstyrningsprogram, okänd DNS, dålig Wi-Fi-kryptering, misstänkta anslutningar och portar som öppnats i routern.
 
 Varje råd säger exakt var du ska titta och har knappar som öppnar rätt verktyg, inställningssida eller program.
 
@@ -29,6 +30,7 @@ Varje råd säger exakt var du ska titta och har knappar som öppnar rätt verkt
 | Energischema | Väljer ett schema med bättre prestanda (på bärbara bara när laddaren sitter i) | Ett klick, och återställs automatiskt när laddaren dras ur |
 | Uppdateringsfrekvens | Sätter skärmen till den högsta frekvens den själv anger | Ett klick |
 | Tillfälliga filer | Flyttar gamla, olåsta temp-filer till karantän | Ett klick inom 7 dagar, sedan raderas de |
+| Chromes AI-modell | Stänger av den lokala modellen (flera GB) med Googles egen inställning, om du inte vill behålla den | Ett klick |
 
 Allt annat – BIOS, drivrutiner, överklockning, hårdvara – blir **råd**, aldrig ändringar. Om det inte är säkert att en ändring är riskfri gör NightSight den inte.
 
@@ -38,6 +40,7 @@ NightSight kan ligga i aktivitetsfältet och säga till när något händer:
 - program som drar mycket processor eller minne utan att du använder dem, eller läcker minne
 - grafikkortet jobbar fast datorn är i vila (t.ex. dold kryptobrytning)
 - höga temperaturer
+- program som skriver så mycket att en SSD slits i förtid
 - nya blåskärmar, drivrutinskrascher och hårdvarufel
 - **Microsoft Defender har hittat ett hot** – klicka på notisen för att öppna skyddshistoriken
 

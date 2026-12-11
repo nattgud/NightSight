@@ -44,6 +44,23 @@
                 </StackPanel>
             </c:ChamferBorder>
             <ContentControl Margin="0,12,0,0" Content="{Binding BloatResult}" Focusable="False" />
+
+            <c:ChamferBorder Style="{StaticResource Card}" Margin="0,16,0,0" Padding="26,22">
+                <StackPanel>
+                    <Grid>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H3}" Text="{c:T Sv='Är datorn öppen utåt?', En='Is the PC exposed?'}" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                       Text="{c:T Sv='Frågar routern vilka portar som är öppna mot internet och kontrollerar att fyra välkända sajter är äkta, så att ingen skickar dig fel. Ändrar ingenting. Tar ungefär 10 sekunder.', En='Asks the router which ports are open to the internet and checks that four well-known sites are genuine, so nobody sends you the wrong way. Changes nothing. Takes about 10 seconds.'}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Content="{c:T Sv='STARTA KONTROLL', En='START CHECK'}"
+                                Command="{Binding RunExposureCommand}" IsEnabled="{Binding ExposureRunning, Converter={StaticResource Not}}" />
+                    </Grid>
+                    <ProgressBar Style="{StaticResource NeonProgress}" Margin="0,16,0,0" IsIndeterminate="True"
+                                 Visibility="{Binding ExposureRunning, Converter={StaticResource Visible}}" />
+                </StackPanel>
+            </c:ChamferBorder>
+            <ContentControl Margin="0,12,0,0" Content="{Binding ExposureResult}" Focusable="False" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

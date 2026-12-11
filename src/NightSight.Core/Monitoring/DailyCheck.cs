@@ -18,7 +18,7 @@ public static class DailyCheck
     public static readonly IReadOnlySet<string> CheckIds = new HashSet<string>
     {
         "disk-space", "disk-health", "antivirus", "gpu-driver", "uptime", "pending-reboot",
-        "threat-masquerade", "threat-autostart", "threat-redirect", "threat-unsigned",
+        "threat-masquerade", "threat-autostart", "threat-redirect", "threat-unsigned", "threat-traffic", "ssd-wear", "wifi-security",
     };
 
     public static bool IsDue(AppState state, DateTimeOffset now) =>
