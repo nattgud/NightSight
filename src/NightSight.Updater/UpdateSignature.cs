@@ -1,3 +1,4 @@
+using NightSight.Core;
 using System.Security.Cryptography;
 using System.Text;
 using Org.BouncyCastle.Crypto.Parameters;
@@ -33,7 +34,7 @@ public static class UpdateSignature
     /// <summary>Signerar (används av release-flödet via tools/SignPackage).</summary>
     public static string Sign(byte[] privateKeySeed, string payload)
     {
-        if (privateKeySeed.Length != 32) throw new ArgumentException("Den privata nyckeln ska vara 32 byte.");
+        if (privateKeySeed.Length != 32) throw new ArgumentException(L.T("Den privata nyckeln ska vara 32 byte.", "The private key must be 32 bytes."));
         var key = new Ed25519PrivateKeyParameters(privateKeySeed, 0);
         var signer = new Ed25519Signer();
         signer.Init(true, key);

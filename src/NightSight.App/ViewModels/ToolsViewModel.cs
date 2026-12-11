@@ -1,3 +1,4 @@
+using NightSight.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NightSight.App.Services;
@@ -26,7 +27,7 @@ public sealed partial class ToolsViewModel : ObservableObject
     {
         var apps = await Task.Run(VendorApps.InstalledApps);
         if (apps.Count == 0) return;
-        var group = NightSight.Core.L.T("Dina program", "Your programs").ToUpper(NightSight.Core.L.Culture);
+        var group = L.T("Dina program", "Your programs").ToUpper(L.Culture);
         var tools = apps.Select(a => new WindowsTools.Tool("app:" + a.Id, group, a.Name, VendorApps.Describe(a), "")).ToList();
         Groups = [new ToolGroup(group, tools), .. _builtin];
     }

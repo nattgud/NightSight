@@ -112,7 +112,7 @@ public static class VendorApps
     {
         var parts = app.Uses.Select(u => u switch
         {
-            Use.GpuDriver => L.T("uppdatera grafikdrivrutinen", "update the graphics driver"),
+            Use.GpuDriver => L.T("uppdatera grafikdrivrutinen", "graphics driver updates"),
             Use.GpuSettings => L.T("grafikinställningar", "graphics settings"),
             Use.Overclock => L.T("klockfrekvenser och överklockning", "clock speeds and overclocking"),
             Use.Fans => L.T("fläktar", "fans"),
@@ -124,7 +124,7 @@ public static class VendorApps
         }).Where(x => x.Length > 0).ToList();
         var list = parts.Count <= 1 ? string.Concat(parts)
             : string.Join(", ", parts.Take(parts.Count - 1)) + L.T(" och ", " and ") + parts[^1];
-        return L.T("Installerat på din dator. Här ställer du in ", "Installed on your PC. Use it for ") + list + ".";
+        return L.T("Installerat på din dator. Här ställer du in ", "Installed on your PC. Handles: ") + list + ".";
     }
 
     /// <summary>Installerade program ur katalogen, i katalogens ordning.</summary>

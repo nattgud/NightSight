@@ -25,7 +25,7 @@ public static class KnownPrograms
         new("GOG Galaxy", Launcher, Impact.Medium, "GalaxyClient"),
         new("Riot Client", Launcher, Impact.Medium, "RiotClientServices", "RiotClient"),
         new("Rockstar Games Launcher", Launcher, Impact.Medium, "LauncherPatcher", "Rockstar Games Launcher"),
-        new("Xbox-appen", Launcher, Impact.Low, "XboxPcApp"),
+        new(L.T("Xbox-appen", "Xbox app"), Launcher, Impact.Low, "XboxPcApp"),
 
         new("Corsair iCUE", Rgb, Impact.High, "iCUE", "Corsair.Service"),
         new("ASUS Armoury Crate", Rgb, Impact.High, "ArmouryCrate", "ArmouryCrateControlInterface", "LightingService", "AuraSync"),
@@ -114,7 +114,7 @@ public static class StartupReader
             foreach (var f in ctx.Files.GetFiles(dir, "*.lnk"))
             {
                 var name = Path.GetFileName(f);
-                list.Add(new StartupEntry(Path.GetFileNameWithoutExtension(f), name, "Autostart-mappen", IsEnabled(ctx, hive, "StartupFolder", name)));
+                list.Add(new StartupEntry(Path.GetFileNameWithoutExtension(f), name, L.T("Autostart-mappen", "Startup folder"), IsEnabled(ctx, hive, "StartupFolder", name)));
             }
         }
         return list;

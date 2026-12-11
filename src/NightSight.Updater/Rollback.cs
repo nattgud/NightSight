@@ -190,7 +190,7 @@ public sealed class RollbackGuard : IRollbackPreparer
     private static void Restore(WatchdogArgs a)
     {
         var copy = Path.Combine(AppPaths.RollbackDir, a.From);
-        if (!File.Exists(Path.Combine(copy, ExeName))) throw new DirectoryNotFoundException("Återställningskopian saknas: " + copy);
+        if (!File.Exists(Path.Combine(copy, ExeName))) throw new DirectoryNotFoundException(L.T("Återställningskopian saknas: ", "The rollback copy is missing: ") + copy);
         var content = Path.GetFullPath(a.ContentDir);
 
         // Stäng den nya versionen om den hänger.

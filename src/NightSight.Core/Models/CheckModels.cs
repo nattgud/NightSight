@@ -115,6 +115,32 @@ public sealed class ChangeRecord
     public DateTimeOffset? UndoneAt { get; set; }
     public string? Message { get; set; }
 
+    /// <summary>Beskrivningen och meddelandet på alla språk (tomt i historik från äldre versioner).</summary>
+    public Dictionary<string, string> DescriptionTexts { get; set; } = new();
+    public Dictionary<string, string> MessageTexts { get; set; } = new();
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string LocalDescription => DescriptionTexts.GetValueOrDefault(L.Current) ?? Description;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? LocalMessage => MessageTexts.GetValueOrDefault(L.Current) ?? Message;
+
+    /// <summary>Sätter beskrivningen på alla språk.</summary>
+    public ChangeRecord Describe(Func<string> text)
+    {
+        DescriptionTexts = L.InAll(text);
+        Description = text();
+        return this;
+    }
+
+    /// <summary>Sätter meddelandet på alla språk.</summary>
+    public ChangeRecord SetMessage(Func<string> text)
+    {
+        MessageTexts = L.InAll(text);
+        Message = text();
+        return this;
+    }
+
     public bool CanUndo => State == ChangeState.Applied && (UndoExpires is null || UndoExpires > DateTimeOffset.Now);
 }
 

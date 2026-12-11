@@ -10,6 +10,7 @@ using NightSight.App.Services;
 using NightSight.Core.Analysis;
 using NightSight.Core.Models;
 using NightSight.Core.Platform;
+using NightSight.Core.Storage;
 
 namespace NightSight.App.ViewModels;
 
@@ -24,7 +25,27 @@ public sealed partial class AnalysisState : ObservableObject
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _currentText = "";
-    [ObservableProperty] private DateTime? _lastRun;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LastRunText))]
+    private DateTime? _lastRun;
+
+    /// <summary>Versionen den visade analysen gjordes med, om den är läst från disk och inte gjord nu.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LastRunText))]
+    private string? _restoredVersion;
+
+    public string? LastRunText
+    {
+        get
+        {
+            if (LastRun is not { } t) return null;
+            var text = L.T($"Senaste analys: {t:yyyy-MM-dd HH:mm}", $"Last analysis: {t:yyyy-MM-dd HH:mm}");
+            return RestoredVersion is { } v && v != _services.Version
+                ? text + L.T($"  ·  gjord med version {v}, kör gärna en ny", $"  ·  made with version {v}, consider running a new one")
+                : text;
+        }
+    }
+
     [ObservableProperty] private IReadOnlyList<CheckResult> _results = Array.Empty<CheckResult>();
 
     public event Action? Completed;
@@ -46,7 +67,9 @@ public sealed partial class AnalysisState : ObservableObject
                 CurrentText = p.Current;
             });
             Results = await AnalysisRunner.RunAsync(_services.Checks, progress, _cts.Token);
+            RestoredVersion = null;
             LastRun = DateTime.Now;
+            Store();
             Completed?.Invoke();
         }
         catch (OperationCanceledException)
@@ -73,7 +96,53 @@ public sealed partial class AnalysisState : ObservableObject
         var list = Results.Where(x => x.CheckId != checkId).ToList();
         if (!r.Hidden) list.Add(r);
         Results = list.OrderBy(AnalysisRunner.Rank).ToList();
+        Store();
         Completed?.Invoke();
+    }
+
+    /// <summary>
+    /// Visar analysen från förra gången. Är den gjord på ett annat språk kan texterna inte översättas i efterhand –
+    /// då görs en ny i stället (analysen läser bara).
+    /// </summary>
+    public async Task RestoreAsync()
+    {
+        try
+        {
+            var (saved, results) = await Task.Run(() =>
+            {
+                var s = Stores.Analysis.Load();
+                return (s, s.Language == L.Current ? s.Restore(_services.Checks.Select(c => c.Id)) : Array.Empty<CheckResult>());
+            });
+            if (saved.Time is not { } time || IsRunning || LastRun is not null) return;
+            if (saved.Language != L.Current)
+            {
+                await RunAsync();
+                return;
+            }
+            if (results.Count == 0) return;
+            Results = results;
+            RestoredVersion = saved.Version;
+            LastRun = time.LocalDateTime;
+            Completed?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Den sparade analysen kunde inte läsas");
+        }
+    }
+
+    private void Store()
+    {
+        // Utan en hel analys finns inget att spara (t.ex. om bara en åtgärd har körts).
+        if (LastRun is not { } time) return;
+        try
+        {
+            Stores.Analysis.Save(SavedAnalysis.From(Results, new DateTimeOffset(time), RestoredVersion ?? _services.Version));
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Analysen kunde inte sparas");
+        }
     }
 }
 
@@ -132,7 +201,7 @@ public sealed class FindingGroup
 
     public string Category { get; }
     public IReadOnlyList<FindingItem> Items { get; }
-    public string CountText => Items.Count == 1 ? "1 fynd" : L.T($"{Items.Count} fynd", $"{Items.Count} findings");
+    public string CountText => Items.Count == 1 ? L.T("1 fynd", "1 finding") : L.T($"{Items.Count} fynd", $"{Items.Count} findings");
 }
 
 public sealed partial class OverviewViewModel : ObservableObject
@@ -157,7 +226,7 @@ public sealed partial class OverviewViewModel : ObservableObject
     [ObservableProperty] private int _unknown;
     [ObservableProperty] private bool _hasResults;
     [ObservableProperty] private bool _allClear;
-    [ObservableProperty] private string _machineText = "Läser in…";
+    [ObservableProperty] private string _machineText = L.T("Läser in…", "Loading…");
     [ObservableProperty] private IReadOnlyList<SummaryItem> _pcRows = Array.Empty<SummaryItem>();
     [ObservableProperty] private string? _banner;
     public ObservableCollection<FindingItem> Top { get; } = new();

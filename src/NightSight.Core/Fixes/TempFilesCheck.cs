@@ -144,24 +144,28 @@ public sealed class TempFilesCheck : CheckBase
         var saved = new Saved(opId, userRoot, quarantine, machineCleaned, manifest.SizeBefore, manifest.SizeAfter,
             machine?.SizeBefore ?? 0, machine?.SizeAfter ?? 0);
         var freed = manifest.Bytes + (machineCleaned ? machine!.Bytes : 0);
-        var desc = L.T($"Temp-filer: {Format(manifest.SizeBefore)} → {Format(manifest.SizeAfter)} (din Temp-mapp)", $"Temp files: {Format(manifest.SizeBefore)} → {Format(manifest.SizeAfter)} (your Temp folder)");
-        if (machineCleaned) desc += $", {Format(machine!.SizeBefore)} → {Format(machine.SizeAfter)} (C:\\Windows\\Temp)";
-        var message = outcome switch
+        string Describe()
+        {
+            var desc = L.T($"Temp-filer: {Format(manifest.SizeBefore)} → {Format(manifest.SizeAfter)} (din Temp-mapp)", $"Temp files: {Format(manifest.SizeBefore)} → {Format(manifest.SizeAfter)} (your Temp folder)");
+            if (machineCleaned) desc += $", {Format(machine!.SizeBefore)} → {Format(machine.SizeAfter)} (C:\\Windows\\Temp)";
+            return desc + L.T($". Frigör {Format(freed)} när karantänen töms om 7 dagar.", $". Frees {Format(freed)} when the quarantine is emptied in 7 days.");
+        }
+        string? Message() => outcome switch
         {
             ElevationOutcome.Cancelled => L.T("C:\\Windows\\Temp rensades inte eftersom administratörsgodkännandet avbröts.", "C:\\Windows\\Temp was not cleaned because the administrator approval was cancelled."),
             ElevationOutcome.Failed => L.T("C:\\Windows\\Temp kunde inte rensas. ", "C:\\Windows\\Temp could not be cleaned. ") + (machine?.Message ?? ""),
             _ => null,
         };
-        return new ChangeRecord
+        var record = new ChangeRecord
         {
             CheckId = Id,
             Title = Title,
-            Description = desc + L.T($". Frigör {Format(freed)} när karantänen töms om 7 dagar.", $". Frees {Format(freed)} when the quarantine is emptied in 7 days."),
             OriginalValue = JsonSerializer.Serialize(saved, Json.Options),
             NewValue = JsonSerializer.Serialize(new { freed }, Json.Options),
             UndoExpires = DateTimeOffset.Now.Add(TempCleaner.KeepQuarantine),
-            Message = message,
-        };
+        }.Describe(Describe);
+        if (Message() is not null) record.SetMessage(() => Message()!);
+        return record;
     }
 
     public override async Task UndoAsync(ChangeRecord record, FixContext context, CancellationToken ct = default)
@@ -205,7 +209,7 @@ public sealed class TempFilesCheck : CheckBase
                     TempCleaner.Purge(Path.Combine(AppPaths.MachineQuarantineDir, saved.OperationId.ToString("D")));
                 }
                 r.State = ChangeState.Expired;
-                r.Message = L.T("Karantänen tömdes efter 7 dagar. Ändringen kan inte längre ångras.", "The quarantine was emptied after 7 days. The change can no longer be undone.");
+                r.SetMessage(() => L.T("Karantänen tömdes efter 7 dagar. Ändringen kan inte längre ångras.", "The quarantine was emptied after 7 days. The change can no longer be undone."));
             }
             catch (Exception ex)
             {

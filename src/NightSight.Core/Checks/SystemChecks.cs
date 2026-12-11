@@ -25,7 +25,7 @@ public sealed class GpuDriverCheck : CheckBase
 
     public static (string Url, string Text) DownloadPage(GpuVendor v) => v switch
     {
-        GpuVendor.Nvidia => ("https://www.nvidia.com/sv-se/drivers/", L.T("NVIDIA:s drivrutiner", "NVIDIA drivers")),
+        GpuVendor.Nvidia => (L.T("https://www.nvidia.com/sv-se/drivers/", "https://www.nvidia.com/en-us/drivers/"), L.T("NVIDIA:s drivrutiner", "NVIDIA drivers")),
         GpuVendor.Amd => ("https://www.amd.com/en/support/download/drivers.html", L.T("AMD:s drivrutiner", "AMD drivers")),
         GpuVendor.Intel => ("https://www.intel.com/content/www/us/en/support/detect.html", L.T("Intels drivrutiner", "Intel drivers")),
         _ => ("https://support.microsoft.com/windows", L.T("Microsofts support", "Microsoft support")),

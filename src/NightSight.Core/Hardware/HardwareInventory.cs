@@ -63,11 +63,13 @@ public static class HardwareInventory
             var model = cs.Str("SystemFamily") is { } fam && !Junk(fam) && fam != cs.Str("Model") ? $"{cs.Str("Model")} ({fam})" : cs.Str("Model");
             if (!Junk(maker) || !Junk(model)) rows.Add(new(L.T("Modell", "Model"), Clean($"{(Junk(maker) ? "" : maker)} {(Junk(model) ? "" : model)}")));
         }
+        // Windows skriver detta på sitt eget språk ("64 bitar"), så bara siffran används.
+        static string Architecture(string? a) => a is null ? "" : (a.Contains("ARM", StringComparison.OrdinalIgnoreCase) ? "ARM " : "") + (a.Contains("64") ? L.T("64 bitar", "64-bit") : a.Contains("32") ? L.T("32 bitar", "32-bit") : "");
         var os = wmi.Query("SELECT Caption, Version, BuildNumber, OSArchitecture, InstallDate FROM Win32_OperatingSystem").FirstOrDefault();
         if (os is not null)
         {
             var ubr = "";
-            rows.Add(new(L.T("Windows", "Windows"), Clean($"{os.Str("Caption")?.Replace("Microsoft ", "")} {os.Str("OSArchitecture")}")));
+            rows.Add(new(L.T("Windows", "Windows"), Clean($"{os.Str("Caption")?.Replace("Microsoft ", "")} {Architecture(os.Str("OSArchitecture"))}")));
             rows.Add(new(L.T("Version", "Version"), $"{os.Str("Version")}{ubr}"));
             if (MachineInfo.ParseCimDate(os.Str("InstallDate")) is { } inst) rows.Add(new(L.T("Installerat", "Installed"), inst.ToString("yyyy-MM-dd", L.Culture)));
         }

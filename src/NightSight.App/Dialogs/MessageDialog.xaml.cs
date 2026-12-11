@@ -1,3 +1,4 @@
+using NightSight.Core;
 using System.Windows;
 using System.Windows.Media;
 
@@ -32,9 +33,9 @@ public partial class MessageDialog : Window
 
         var (eyebrow, brush) = kind switch
         {
-            MessageKind.Error => ("// FEL", "MagentaBrush"),
-            MessageKind.Warning => ("// OBS", "AmberBrush"),
-            MessageKind.Success => ("// KLART", "GreenBrush"),
+            MessageKind.Error => (L.T("// FEL", "// ERROR"), "MagentaBrush"),
+            MessageKind.Warning => (L.T("// OBS", "// NOTE"), "AmberBrush"),
+            MessageKind.Success => (L.T("// KLART", "// DONE"), "GreenBrush"),
             _ => ("// INFORMATION", "CyanBrush"),
         };
         Eyebrow.Text = eyebrow;

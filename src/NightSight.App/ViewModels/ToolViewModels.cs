@@ -489,10 +489,10 @@ public sealed partial class GameSessionItem : ObservableObject
 
     public GameSessionReport Report { get; }
     public string Game => Report.Game;
-    public string Title => Report.Title;
-    public string Summary => Report.Summary;
-    public IReadOnlyList<string> Advice => Report.Advice;
-    public bool HasAdvice => Report.Advice.Count > 0;
+    public string Title => Report.Local.Title;
+    public string Summary => Report.Local.Summary;
+    public IReadOnlyList<string> Advice => Report.Local.Advice;
+    public bool HasAdvice => Advice.Count > 0;
 
     public string When
     {

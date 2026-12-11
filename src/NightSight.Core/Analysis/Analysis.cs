@@ -250,7 +250,7 @@ public sealed class ChangeManager
             }
             catch (FixException ex)
             {
-                errors.Add($"{r.Title}: {ex.Message}");
+                errors.Add($"{_checks.FirstOrDefault(c => c.Id == r.CheckId)?.Title ?? r.Title}: {ex.Message}");
             }
         }
         return errors;
@@ -272,7 +272,7 @@ public sealed class ChangeManager
                 refresh.Restore(saved);
                 r.State = ChangeState.Undone;
                 r.UndoneAt = DateTimeOffset.Now;
-                r.Message = L.T("Ändringen bekräftades aldrig och återställdes när NightSight startade.", "The change was never confirmed and was reverted when NightSight started.");
+                r.SetMessage(() => L.T("Ändringen bekräftades aldrig och återställdes när NightSight startade.", "The change was never confirmed and was reverted when NightSight started."));
             }
             catch (Exception ex)
             {

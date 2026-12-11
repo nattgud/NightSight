@@ -94,7 +94,7 @@ public sealed class LaptopPowerSourceCheck : CheckBase
         if (s.BatterySaverOn)
         {
             return Task.FromResult(Result(CheckStatus.Problem, Severity.Medium, L.T("Energisparläget är på.", "Battery saver is on."), Explanation,
-                L.T("Energisparläge på", "Battery saver on") + (s.BatteryPercent is { } p ? $" ({p} % batteri)" : ""), L.T("Energisparläge av", "Battery saver off"), new[]
+                L.T("Energisparläge på", "Battery saver on") + (s.BatteryPercent is { } p ? $" ({p} % {L.T("batteri", "battery")})" : ""), L.T("Energisparläge av", "Battery saver off"), new[]
                 {
                     L.T("Anslut laddaren.", "Connect the charger."),
                     L.T("Öppna Inställningar → System → Ström och batteri → Energisparläge och stäng av det.", "Open Settings → System → Power & battery → Battery saver and turn it off."),

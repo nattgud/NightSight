@@ -416,7 +416,7 @@ public sealed class SuspiciousAutostartCheck : ThreatCheckBase
         {
             foreach (var name in Ctx.Registry.GetValueNames(hive, key))
             {
-                if (Ctx.Registry.GetValue(hive, key, name) is string cmd) entries.Add((string.IsNullOrEmpty(name) ? "(standard)" : name, cmd, where));
+                if (Ctx.Registry.GetValue(hive, key, name) is string cmd) entries.Add((string.IsNullOrEmpty(name) ? L.T("(standard)", "(default)") : name, cmd, where));
             }
         }
 

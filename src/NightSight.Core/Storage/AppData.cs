@@ -47,6 +47,40 @@ public sealed class ChangeHistory
     public List<ChangeRecord> Changes { get; set; } = new();
 }
 
+/// <summary>Senaste analysen, så att den finns kvar efter en omstart eller uppdatering.</summary>
+public sealed class SavedAnalysis
+{
+    public DateTimeOffset? Time { get; set; }
+
+    /// <summary>Versionen och språket analysen gjordes med.</summary>
+    public string Version { get; set; } = "";
+    public string Language { get; set; } = "";
+    public List<CheckResult> Results { get; set; } = new();
+
+    public static SavedAnalysis From(IEnumerable<CheckResult> results, DateTimeOffset time, string version) => new()
+    {
+        Time = time,
+        Version = version,
+        Language = L.Current,
+        // Genvägarna sparas inte: de byggs alltid från programmets egen fasta lista.
+        Results = results.Select(r => r with { Shortcuts = Array.Empty<Shortcut>() }).ToList(),
+    };
+
+    /// <summary>Resultaten klara att visa. Kontroller som inte längre finns tas bort och genvägarna byggs om.</summary>
+    public IReadOnlyList<CheckResult> Restore(IEnumerable<string> knownChecks)
+    {
+        var known = knownChecks.ToHashSet();
+        return Results.Where(r => known.Contains(r.CheckId))
+            .Select(r => r with
+            {
+                Shortcuts = r.Status is CheckStatus.Problem or CheckStatus.ImprovementPossible || r.FixSteps.Count > 0
+                    ? ShortcutCatalog.For(r.CheckId)
+                    : Array.Empty<Shortcut>(),
+            })
+            .ToList();
+    }
+}
+
 /// <summary>Programmets interna tillstånd (t.ex. senaste observationer och uppdateringsstatus).</summary>
 public sealed class AppState
 {
@@ -85,6 +119,7 @@ public static class Stores
     public const int SettingsVersion = 1;
     public const int HistoryVersion = 1;
     public const int StateVersion = 1;
+    public const int AnalysisVersion = 1;
 
     /// <summary>
     /// Version 0 = filer från före schema_version infördes. De får fältet och saknade
@@ -128,6 +163,7 @@ public static class Stores
     public static DataStore<AppSettings> Settings { get; private set; } = null!;
     public static DataStore<ChangeHistory> History { get; private set; } = null!;
     public static DataStore<AppState> State { get; private set; } = null!;
+    public static DataStore<SavedAnalysis> Analysis { get; private set; } = null!;
 
     public static void Initialize()
     {
@@ -135,6 +171,7 @@ public static class Stores
         Settings = new DataStore<AppSettings>(AppPaths.SettingsFile, SettingsVersion, SettingsMigrations);
         History = new DataStore<ChangeHistory>(AppPaths.HistoryFile, HistoryVersion, HistoryMigrations);
         State = new DataStore<AppState>(AppPaths.StateFile, StateVersion, StateMigrations);
+        Analysis = new DataStore<SavedAnalysis>(AppPaths.AnalysisFile, AnalysisVersion, StateMigrations);
 
         // Kör migreringar direkt vid start genom att läsa in alla filer.
         Settings.Load();

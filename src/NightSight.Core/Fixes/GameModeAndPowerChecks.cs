@@ -54,10 +54,9 @@ public sealed class GameModeCheck : CheckBase
         {
             CheckId = Id,
             Title = Title,
-            Description = L.T("Spelläge: Av → På", "Game Mode: Off → On"),
             OriginalValue = JsonSerializer.Serialize(saved, Json.Options),
             NewValue = "1",
-        });
+        }.Describe(() => L.T("Spelläge: Av → På", "Game Mode: Off → On")));
     }
 
     public override Task UndoAsync(ChangeRecord record, FixContext context, CancellationToken ct = default)
@@ -180,10 +179,9 @@ public sealed class PowerPlanCheck : CheckBase
         {
             CheckId = Id,
             Title = Title,
-            Description = L.T($"Energischema: {saved.Name} → {NameOf(HighPerformance)}", $"Power plan: {saved.Name} → {NameOf(HighPerformance)}"),
             OriginalValue = JsonSerializer.Serialize(saved, Json.Options),
             NewValue = HighPerformance.ToString(),
-        });
+        }.Describe(() => L.T($"Energischema: {NameOf(active)} → {NameOf(HighPerformance)}", $"Power plan: {NameOf(active)} → {NameOf(HighPerformance)}")));
     }
 
     public override Task UndoAsync(ChangeRecord record, FixContext context, CancellationToken ct = default)

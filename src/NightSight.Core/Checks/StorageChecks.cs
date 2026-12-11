@@ -272,7 +272,7 @@ public sealed class DiskHealthCheck : CheckBase
         if (warn.Count > 0)
         {
             return Task.FromResult(Result(CheckStatus.Problem, Severity.Medium,
-                warn[0].Str("FriendlyName") + L.T(" rapporterar en varning.", " reports a warning."), Explanation, measured, "Frisk", steps));
+                warn[0].Str("FriendlyName") + L.T(" rapporterar en varning.", " reports a warning."), Explanation, measured, L.T("Frisk", "Healthy"), steps));
         }
         if (disks.All(d => d.Int("HealthStatus") is null or 5))
         {

@@ -35,8 +35,8 @@
                                                Text="{Binding Record.State, Converter={StaticResource StatusText}}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                    <TextBlock Style="{StaticResource H3}" Text="{Binding Record.Title}" />
-                                    <TextBlock Style="{StaticResource Body}" Margin="0,4,0,0" Text="{Binding Record.Description}" />
+                                    <TextBlock Style="{StaticResource H3}" Text="{Binding Title}" />
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,4,0,0" Text="{Binding Record.LocalDescription}" />
                                     <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" Text="{Binding Extra}"
                                                Visibility="{Binding Extra, Converter={StaticResource Visible}}" />
                                 </StackPanel>

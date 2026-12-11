@@ -121,11 +121,11 @@
                     <TextBlock Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Eyebrow}">
-                                <Setter Property="Text" Value="ÖVERVAKNING AV" />
+                                <Setter Property="Text" Value="{c:T Sv='ÖVERVAKNING AV', En='MONITORING OFF'}" />
                                 <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding MonitorActive}" Value="True">
-                                        <Setter Property="Text" Value="ÖVERVAKNING AKTIV" />
+                                        <Setter Property="Text" Value="{c:T Sv='ÖVERVAKNING AKTIV', En='MONITORING ACTIVE'}" />
                                         <Setter Property="Foreground" Value="{StaticResource GreenBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>

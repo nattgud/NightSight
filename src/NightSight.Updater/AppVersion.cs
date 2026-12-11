@@ -1,3 +1,4 @@
+using NightSight.Core;
 using System.Globalization;
 
 namespace NightSight.Updater;
@@ -23,7 +24,7 @@ public sealed class AppVersion : IComparable<AppVersion>, IEquatable<AppVersion>
     }
 
     public static AppVersion Parse(string text) =>
-        TryParse(text, out var v) ? v! : throw new FormatException($"Ogiltigt versionsnummer: {text}");
+        TryParse(text, out var v) ? v! : throw new FormatException(L.T($"Ogiltigt versionsnummer: {text}", $"Invalid version number: {text}"));
 
     /// <summary>Tolkar "1.2.3", "v1.2.3", "1.2" och "1.2.3-beta.1+abc".</summary>
     public static bool TryParse(string? text, out AppVersion? version)

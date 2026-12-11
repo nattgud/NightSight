@@ -30,20 +30,20 @@
                         <TextBlock Margin="0,6,0,0">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource H2}">
-                                    <Setter Property="Text" Value="Ingen analys gjord ännu" />
+                                    <Setter Property="Text" Value="{c:T Sv='Ingen analys gjord ännu', En='No analysis yet'}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding HasResults}" Value="True">
-                                            <Setter Property="Text" Value="Analysen är klar" />
+                                            <Setter Property="Text" Value="{c:T Sv='Analysen är klar', En='The analysis is complete'}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Analysis.IsRunning}" Value="True">
-                                            <Setter Property="Text" Value="Analyserar datorn…" />
+                                            <Setter Property="Text" Value="{c:T Sv='Analyserar datorn…', En='Analyzing the PC…'}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
                         <TextBlock Style="{StaticResource Mono}" Margin="0,8,0,0" Foreground="{StaticResource MutedBrush}"
-                                   Text="{Binding Analysis.LastRun, StringFormat='Senast: {0:yyyy-MM-dd HH:mm}'}"
+                                   Text="{Binding Analysis.LastRunText}"
                                    Visibility="{Binding Analysis.LastRun, Converter={StaticResource Visible}}" />
                         <StackPanel Margin="0,16,0,0" Visibility="{Binding Analysis.IsRunning, Converter={StaticResource Visible}}">
                             <ProgressBar Style="{StaticResource NeonProgress}" Value="{Binding Analysis.Progress}" Maximum="100" />

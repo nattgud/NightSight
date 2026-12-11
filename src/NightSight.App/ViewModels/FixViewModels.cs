@@ -27,7 +27,7 @@ public sealed partial class AutoFixItem : ObservableObject
     public string Description { get; }
 
     [ObservableProperty] private CheckStatus? _status;
-    [ObservableProperty] private string _statusText = "Kör analysen för att se om något behöver ändras.";
+    [ObservableProperty] private string _statusText = L.T("Kör analysen för att se om något behöver ändras.", "Run the analysis to see whether anything needs changing.");
     [ObservableProperty] private bool _canFix;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isHighlighted;
@@ -142,9 +142,10 @@ public sealed partial class ChangeItem : ObservableObject
     }
 
     public ChangeRecord Record { get; }
+    public string Title => _owner.TitleFor(Record);
     public string When => Record.Timestamp.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
     public string? Extra =>
-        Record.Message ?? (Record.State == ChangeState.Applied && Record.UndoExpires is { } exp ? L.T($"Kan ångras till {exp.LocalDateTime:yyyy-MM-dd HH:mm}", $"Can be undone until {exp.LocalDateTime:yyyy-MM-dd HH:mm}") : null);
+        Record.LocalMessage ?? (Record.State == ChangeState.Applied && Record.UndoExpires is { } exp ? L.T($"Kan ångras till {exp.LocalDateTime:yyyy-MM-dd HH:mm}", $"Can be undone until {exp.LocalDateTime:yyyy-MM-dd HH:mm}") : null);
 
     [ObservableProperty] private bool _isBusy;
 
@@ -166,6 +167,9 @@ public sealed partial class HistoryViewModel : ObservableObject
     }
 
     public ObservableCollection<ChangeItem> Items { get; } = new();
+
+    /// <summary>Kontrollens namn på det valda språket (den sparade titeln används om kontrollen inte finns kvar).</summary>
+    internal string TitleFor(ChangeRecord r) => _services.Checks.FirstOrDefault(c => c.Id == r.CheckId)?.Title ?? r.Title;
 
     [ObservableProperty] private bool _hasUndoable;
     [ObservableProperty] private bool _isEmpty = true;

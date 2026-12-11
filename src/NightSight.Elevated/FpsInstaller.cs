@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using NightSight.Core;
 using NightSight.Core.Monitoring;
 
 namespace NightSight.Elevated;
@@ -15,12 +16,12 @@ internal static class FpsInstaller
     public static void Install()
     {
         var source = Path.Combine(AppContext.BaseDirectory, FpsHelper.ExeName);
-        if (!File.Exists(source)) throw new FileNotFoundException("FPS-mätaren saknas", source);
+        if (!File.Exists(source)) throw new FileNotFoundException(L.T("FPS-mätaren saknas", "The FPS meter is missing"), source);
 
         var dir = FpsHelper.InstallDir;
         if (Directory.Exists(dir) && (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
         {
-            throw new InvalidOperationException("Installationsmappen är en kopplingspunkt");
+            throw new InvalidOperationException(L.T("Installationsmappen är en kopplingspunkt", "The installation folder is a junction"));
         }
         var info = Directory.CreateDirectory(dir);
         var sec = new DirectorySecurity();
@@ -49,7 +50,7 @@ internal static class FpsInstaller
         try
         {
             var code = Schtasks($"/create /tn \"{FpsHelper.TaskName}\" /xml \"{xmlPath}\" /f");
-            if (code != 0) throw new InvalidOperationException($"schtasks /create gav {code}");
+            if (code != 0) throw new InvalidOperationException($"schtasks /create: {code}");
         }
         finally
         {
@@ -120,7 +121,7 @@ internal static class FpsInstaller
         <?xml version="1.0" encoding="UTF-16"?>
         <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
           <RegistrationInfo>
-            <Description>NightSight: mäter bilder per sekund i spel. Startas bara av NightSight.</Description>
+            <Description>{L.T("NightSight: mäter bilder per sekund i spel. Startas bara av NightSight.", "NightSight: measures frames per second in games. Only started by NightSight.")}</Description>
           </RegistrationInfo>
           <Principals>
             <Principal id="Author">

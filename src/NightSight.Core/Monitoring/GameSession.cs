@@ -28,6 +28,9 @@ public enum GameVerdict
     Capped,
 }
 
+/// <summary>En sessions texter på ett språk.</summary>
+public sealed record GameSessionText(string Title, string Summary, List<string> Advice);
+
 /// <summary>Sammanfattning av en spelsession. Sparas i state.json (de senaste 20).</summary>
 public sealed class GameSessionReport
 {
@@ -71,6 +74,13 @@ public sealed class GameSessionReport
     public string Title { get; set; } = "";
     public string Summary { get; set; } = "";
     public List<string> Advice { get; set; } = new();
+
+    /// <summary>Bedömningen på alla språk (tomt i sessioner från äldre versioner).</summary>
+    public Dictionary<string, GameSessionText> Texts { get; set; } = new();
+
+    /// <summary>Bedömningen på det valda språket.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public GameSessionText Local => Texts.GetValueOrDefault(L.Current) ?? new(Title, Summary, Advice);
 
     public TimeSpan Duration => End - Start;
 }
@@ -244,9 +254,18 @@ public sealed class GameSessionTracker
     }
 
 
-    /// <summary>Bedömningen. Publik för att kunna testas direkt.</summary>
+    /// <summary>Bedömningen, med texterna på alla språk. Publik för att kunna testas direkt.</summary>
     public static GameSessionReport Evaluate(string game, DateTimeOffset start, DateTimeOffset end,
         IReadOnlyList<GameSample> samples, double gpuTempLimit, bool hybridGraphics, GameContext? context = null)
+    {
+        var all = L.InAll(() => EvaluateCore(game, start, end, samples, gpuTempLimit, hybridGraphics, context));
+        var report = all[L.Current];
+        report.Texts = all.ToDictionary(x => x.Key, x => new GameSessionText(x.Value.Title, x.Value.Summary, x.Value.Advice));
+        return report;
+    }
+
+    private static GameSessionReport EvaluateCore(string game, DateTimeOffset start, DateTimeOffset end,
+        IReadOnlyList<GameSample> samples, double gpuTempLimit, bool hybridGraphics, GameContext? context)
     {
         static double? Avg(IEnumerable<double?> v)
         {
@@ -362,7 +381,7 @@ public sealed class GameSessionTracker
             r.Title = L.T($"Spelet har ett tak på {capFps} bilder per sekund", $"The game is capped at {capFps} frames per second");
             r.Summary = L.T(fpsSv, fpsEn) + L.T(
                 "Bildfrekvensen låg jämnt på samma nivå hela tiden, medan datorn hade kapacitet över. " + loadSv + " Det är ett tak i spelet eller drivrutinen som sätter gränsen, inte datorn.",
-                $"The frame rate stayed steady at the same level the whole time while the PC had capacity to spare. A cap in the game or driver sets the limit, not the PC.");
+                "The frame rate stayed steady at the same level the whole time while the PC had capacity to spare. " + loadEn + " A cap in the game or driver sets the limit, not the PC.");
             if (refresh is { } hz && Math.Abs(capFps - hz / 2.0) <= 1)
             {
                 r.Advice.Add(L.T(

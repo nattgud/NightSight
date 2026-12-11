@@ -125,7 +125,7 @@ public sealed class RefreshRateCheck : CheckBase
         if (applied.Count == 0)
         {
             record.State = ChangeState.Failed;
-            record.Message = L.T("Windows kunde inte byta frekvens.", "Windows could not change the refresh rate.");
+            record.SetMessage(() => L.T("Windows kunde inte byta frekvens.", "Windows could not change the refresh rate."));
             return record;
         }
 
@@ -145,7 +145,7 @@ public sealed class RefreshRateCheck : CheckBase
             Restore(applied);
             record.State = ChangeState.Undone;
             record.UndoneAt = DateTimeOffset.Now;
-            record.Message = L.T("Ändringen bekräftades inte och skärmen återställdes automatiskt.", "The change was not confirmed and the display was restored automatically.");
+            record.SetMessage(() => L.T("Ändringen bekräftades inte och skärmen återställdes automatiskt.", "The change was not confirmed and the display was restored automatically."));
             return record;
         }
 

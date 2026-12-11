@@ -82,6 +82,7 @@ public partial class App : Application
         ListenForShowRequests();
 
         HandleUpdateState();
+        _ = _vm.Analysis.RestoreAsync();
 
         if (!_args.Contains("--minimized")) ShowWindow();
         else TrimMemory();
