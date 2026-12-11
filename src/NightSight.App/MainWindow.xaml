@@ -75,33 +75,29 @@
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=autofix}">
                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Wrench24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Fixa automatiskt', En='Fix automatically'}" /></StackPanel>
                     </RadioButton>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="history" Checked="Nav_Checked"
-                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=history}">
-                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="History24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Ändringshistorik', En='Change history'}" /></StackPanel>
+                    <RadioButton Style="{StaticResource NavItem}" Tag="hardware" Checked="Nav_Checked"
+                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=hardware}">
+                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="DeveloperBoard24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Hårdvara', En='Hardware'}" /></StackPanel>
                     </RadioButton>
                     <RadioButton Style="{StaticResource NavItem}" Tag="monitor" Checked="Nav_Checked"
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=monitor}">
                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Pulse24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Övervakning', En='Monitoring'}" /></StackPanel>
                     </RadioButton>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="notifications" Checked="Nav_Checked"
-                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=notifications}">
-                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Alert24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Notiser', En='Notifications'}" /></StackPanel>
+                    <RadioButton Style="{StaticResource NavItem}" Tag="network" Checked="Nav_Checked"
+                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=network}">
+                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Wifi124" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Nätverkstest', En='Network test'}" /></StackPanel>
                     </RadioButton>
                     <RadioButton Style="{StaticResource NavItem}" Tag="games" Checked="Nav_Checked"
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=games}">
                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="XboxController24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Spel', En='Games'}" /></StackPanel>
                     </RadioButton>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="network" Checked="Nav_Checked"
-                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=network}">
-                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Wifi124" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Nätverkstest', En='Network test'}" /></StackPanel>
-                    </RadioButton>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="hardware" Checked="Nav_Checked"
-                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=hardware}">
-                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="DeveloperBoard24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Hårdvara', En='Hardware'}" /></StackPanel>
-                    </RadioButton>
                     <RadioButton Style="{StaticResource NavItem}" Tag="tools" Checked="Nav_Checked"
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=tools}">
                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Toolbox24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Verktyg', En='Tools'}" /></StackPanel>
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource NavItem}" Tag="history" Checked="Nav_Checked"
+                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=history}">
+                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="History24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Ändringshistorik', En='Change history'}" /></StackPanel>
                     </RadioButton>
                     <RadioButton Style="{StaticResource NavItem}" Tag="settings" Checked="Nav_Checked"
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=settings}">

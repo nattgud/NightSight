@@ -209,6 +209,11 @@ public sealed partial class OverviewViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly Action<string> _navigate;
 
+    public NotificationsViewModel? Notifications { get; set; }
+
+    [RelayCommand]
+    private void OpenNotifications() => _navigate("notifications");
+
     public OverviewViewModel(AppServices services, AnalysisState analysis, GamesViewModel games, Action<string> navigate)
     {
         _services = services;

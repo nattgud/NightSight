@@ -24,6 +24,7 @@ public sealed partial class MainViewModel : ObservableObject
         Tools = new ToolsViewModel();
         Hardware = new HardwareViewModel(services);
         Notifications = new NotificationsViewModel(OpenNotification);
+        Overview.Notifications = Notifications;
 
         _pages = new()
         {
@@ -92,7 +93,7 @@ public sealed partial class MainViewModel : ObservableObject
         Monitor.IsVisible = key == "monitor";
         if (key == "monitor") Monitor.Refresh();
         if (key == "history") History.Reload();
-        if (key == "notifications") Notifications.Reload();
+        if (key == "notifications") { Notifications.Reload(); Notifications.MarkSeen(); }
         if (key == "settings") Settings.Load();
         if (key == "hardware") Hardware.Show(); else Hardware.Hide();
     }

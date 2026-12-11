@@ -23,11 +23,26 @@ public sealed partial class NotificationsViewModel : ObservableObject
     public ObservableCollection<NotificationEntry> Items { get; } = new();
 
     [ObservableProperty] private bool _isEmpty = true;
+    [ObservableProperty] private int _unread;
+
+    /// <summary>Länken på startsidan.</summary>
+    public string LinkText => Unread > 0 ? L.T($"Notiser ({Unread} nya) →", $"Notifications ({Unread} new) →") : L.T("Notiser →", "Notifications →");
+
+    partial void OnUnreadChanged(int value) => OnPropertyChanged(nameof(LinkText));
+
+    /// <summary>Sidan har visats: allt räknas som läst.</summary>
+    public void MarkSeen()
+    {
+        Stores.Notifications.Update(n => n.SeenUntil = DateTimeOffset.Now);
+        Unread = 0;
+    }
 
     public void Reload()
     {
         Items.Clear();
-        foreach (var n in Stores.Notifications.Load().Items) Items.Add(n);
+        var log = Stores.Notifications.Load();
+        foreach (var n in log.Items) Items.Add(n);
+        Unread = log.Items.Count(n => n.Time > log.SeenUntil);
         IsEmpty = Items.Count == 0;
     }
 

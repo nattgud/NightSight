@@ -4,7 +4,10 @@
              xmlns:c="clr-namespace:NightSight.App.Controls">
     <ScrollViewer Style="{StaticResource PageScroll}">
         <StackPanel MaxWidth="1100">
-            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// ÖVERSIKT', En='// OVERVIEW'}" />
+            <Grid>
+                <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// ÖVERSIKT', En='// OVERVIEW'}" />
+                <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Content="{Binding Notifications.LinkText}" Command="{Binding OpenNotificationsCommand}" />
+            </Grid>
             <TextBlock Style="{StaticResource H1}" Margin="0,6,0,0" Text="{c:T Sv='Är datorn redo för spel?', En='Is the PC ready for gaming?'}" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="680" HorizontalAlignment="Left"
                        Text="{c:T Sv='NightSight går igenom hårdvara, inställningar, drivrutiner, lagring, nätverk och säkerhet – och förklarar på vanlig svenska vad som kan bli bättre. Ingenting ändras utan att du godkänner det.', En='NightSight goes through hardware, settings, drivers, storage, network and security – and explains in plain language what can be improved. Nothing is changed without your approval.'}" />

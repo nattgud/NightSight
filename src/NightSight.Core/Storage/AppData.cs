@@ -52,6 +52,9 @@ public sealed class NotificationLog
 {
     public const int Max = 200;
     public List<NotificationEntry> Items { get; set; } = new();
+
+    /// <summary>Notiser efter denna tid är olästa.</summary>
+    public DateTimeOffset SeenUntil { get; set; }
 }
 
 public sealed class NotificationEntry
