@@ -41,8 +41,8 @@ public sealed record GameVerdict(Verdict Verdict, IReadOnlyList<FitRow> Rows, st
 {
     public string Text => Verdict switch
     {
-        Verdict.Great => L.T("BÖR FLYTA BRA", "SHOULD RUN WELL"),
-        Verdict.Playable => L.T("BÖR GÅ ATT SPELA", "SHOULD BE PLAYABLE"),
+        Verdict.Great => L.T("FLYTER BRA", "RUNS WELL"),
+        Verdict.Playable => L.T("GÅR ATT SPELA", "PLAYABLE"),
         Verdict.Below => L.T("UNDER KRAVEN", "BELOW REQUIREMENTS"),
         _ => L.T("KAN INTE AVGÖRAS", "CANNOT TELL"),
     };
@@ -65,7 +65,7 @@ public static partial class GameFit
         // Alla kort i kravet har ray tracing men inte datorns: spelet kan kräva det.
         var missingRayTracing = need.All(n => n.RayTracing) && !have.RayTracing;
         if (!missingRayTracing && !options.Any(n => n.Floor) && (have.Score >= high * (same.Count > 0 ? SameBrandMargin : Margin) || (same.Count > 0 && have.Score == high))) return Fit.Yes;
-        return !have.Floor && have.Score * Margin <= low ? Fit.No : Fit.Unsure;
+        return !have.Floor && !options.Any(n => n.Vague) && have.Score * Margin <= low ? Fit.No : Fit.Unsure;
     }
 
     internal static Fit Amount(double? have, double? need) =>
@@ -78,22 +78,30 @@ public static partial class GameFit
         var rows = new List<FitRow>
         {
             new(L.T("Grafikkort", "Graphics card"), Or(pc.GpuName), game.Min?.Gpu, game.Rec?.Gpu,
-                Compare(gpu, PartScore.Gpus(game.Min?.Gpu)), Compare(gpu, PartScore.Gpus(game.Rec?.Gpu))),
+                Compare(gpu, PartScore.GpuNeed(game.Min?.Gpu)), Compare(gpu, PartScore.GpuNeed(game.Rec?.Gpu))),
             new("Processor", Or(pc.CpuName), game.Min?.Cpu, game.Rec?.Cpu,
-                Compare(cpu, PartScore.Cpus(game.Min?.Cpu)), Compare(cpu, PartScore.Cpus(game.Rec?.Cpu))),
+                Compare(cpu, PartScore.CpuNeed(game.Min?.Cpu)), Compare(cpu, PartScore.CpuNeed(game.Rec?.Cpu))),
             new(L.T("Minne", "Memory"), Gb(pc.RamGb) ?? "?", Gb(game.Min?.RamGb), Gb(game.Rec?.RamGb),
                 Amount(pc.RamGb, game.Min?.RamGb), Amount(pc.RamGb, game.Rec?.RamGb)),
         };
+        // Klarar delen det rekommenderade klarar den också minimum, även om det är otydligt skrivet.
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i] is { MinFit: Fit.Unsure, RecFit: Fit.Yes }) rows[i] = rows[i] with { MinFit = Fit.Yes };
+        }
         var min = Level(rows, r => r.Min, r => r.MinFit);
         var rec = Level(rows, r => r.Rec, r => r.RecFit);
         var verdict = min == Fit.No ? Verdict.Below : rec == Fit.Yes ? Verdict.Great : min == Fit.Yes ? Verdict.Playable : Verdict.Unsure;
         var summary = verdict switch
         {
-            Verdict.Great => L.T("Datorn klarar de rekommenderade kraven.", "The PC meets the recommended requirements."),
-            Verdict.Playable => L.T("Datorn klarar minimikraven. Du kan behöva sänka grafiken.", "The PC meets the minimum requirements. You may need to lower the graphics settings."),
+            Verdict.Great => L.T("Datorn klarar de rekommenderade kraven. Räkna med bra grafik.", "The PC meets the recommended requirements. Expect good graphics."),
+            Verdict.Playable when !rows.Any(r => r.Rec is not null) => L.T("Datorn klarar minimikraven, så spelet går att spela. Rekommenderade krav är inte angivna.", "The PC meets the minimum requirements, so the game is playable. No recommended requirements are listed."),
+            Verdict.Playable => L.T("Datorn klarar minimikraven, så spelet går att spela. För högre grafik rekommenderas mer.", "The PC meets the minimum requirements, so the game is playable. More is recommended for higher graphics settings."),
             Verdict.Below => L.T("Under minimikraven: ", "Below the minimum: ") + string.Join(", ", rows.Where(r => r.MinFit == Fit.No).Select(r => r.Name.ToLowerInvariant())) + ".",
             _ when game.Min is null && game.Rec is null => L.T("Spelets krav är inte angivna.", "The game's requirements are not listed."),
-            _ => L.T("Datorn ligger nära gränsen, eller så är kraven otydliga. Jämför själv nedan.", "The PC is close to the limit, or the requirements are unclear. Compare for yourself below."),
+            _ when cpu is null || gpu is null => L.T("Datorns processor eller grafikkort känns inte igen. Jämför själv nedan.", "The PC's processor or graphics card is not recognized. Compare for yourself below."),
+            _ when PartScore.GpuNeed(game.Min?.Gpu).Count == 0 || PartScore.CpuNeed(game.Min?.Cpu).Count == 0 => L.T("Spelets krav är för otydligt skrivna. Jämför själv nedan.", "The game's requirements are too vague. Compare for yourself below."),
+            _ => L.T("Datorn ligger precis vid minimikraven. Jämför själv nedan.", "The PC is right at the minimum requirements. Compare for yourself below."),
         };
         if ((game.Rec?.DiskGb ?? game.Min?.DiskGb) is { } disk)
         {

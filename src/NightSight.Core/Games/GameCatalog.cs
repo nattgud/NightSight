@@ -10,13 +10,13 @@ namespace NightSight.Core.Games;
 
 /// <summary>
 /// Nya, stora Windows-spel oavsett butik, högst en gång per dygn. Wikipedias lista över årets släpp säger vad som är nytt
-/// på Windows och sidvisningarna vad som är störst; Steams topplista fyller på med spel som saknas där. Kraven kommer
-/// från Steam eller PCGamingWiki. Går något fel används den senast sparade listan. Inget om datorn skickas.
+/// på Windows, tillsammans med Steams topplista. Störst är de som flest spelar just nu. Kraven kommer från Steam eller
+/// PCGamingWiki. Går något fel används den senast sparade listan. Inget om datorn skickas.
 /// </summary>
 public sealed class GameCatalog
 {
     private const int MaxGames = 24;
-    private const int MaxFromSteamList = 8;
+    private const int CallOfDutyLauncher = 1938090;
     private const string Wikipedia = "https://en.wikipedia.org/w/api.php?format=json&action=";
     private const string Wiki = "https://www.pcgamingwiki.com/";
     private static readonly TimeSpan NewFor = TimeSpan.FromDays(120);
@@ -24,7 +24,10 @@ public sealed class GameCatalog
     private static readonly HttpClient Http = CreateClient();
     private readonly string _file = Path.Combine(AppPaths.LocalDataDir, "games.json");
 
-    private sealed record Saved(DateTimeOffset Fetched, List<GameInfo> Games);
+    /// <summary>Höjs när listan tas fram på ett nytt sätt, så att en äldre sparad lista byts ut direkt.</summary>
+    private const int ListVersion = 2;
+
+    private sealed record Saved(DateTimeOffset Fetched, List<GameInfo> Games, int Version = 0);
 
     private static HttpClient CreateClient()
     {
@@ -71,7 +74,7 @@ public sealed class GameCatalog
             if (File.Exists(_file) && JsonSerializer.Deserialize<Saved>(File.ReadAllText(_file)) is { Games: not null } s)
             {
                 var age = DateTimeOffset.Now - s.Fetched;
-                return (s.Games, age >= TimeSpan.Zero && age < TimeSpan.FromHours(24));
+                return (s.Games, s.Version == ListVersion && age >= TimeSpan.Zero && age < TimeSpan.FromHours(24));
             }
         }
         catch (Exception ex)
@@ -86,12 +89,17 @@ public sealed class GameCatalog
     {
         try
         {
-            var games = await AllStoresAsync(ct).ConfigureAwait(false);
-            await AddFromSteamListAsync(games, ct).ConfigureAwait(false);
+            var games = new List<GameInfo>();
+            foreach (var c in (await CandidatesAsync(ct).ConfigureAwait(false)).OrderByDescending(c => c.Score).DistinctBy(c => Key(c.Title)))
+            {
+                if (games.Count == MaxGames) break;
+                if (await DetailsAsync(c, ct).ConfigureAwait(false) is { } g && games.All(x => Key(x.Title) != Key(g.Title))) games.Add(g);
+                await Task.Delay(250, ct).ConfigureAwait(false);
+            }
             if (games.Count > 0)
             {
                 Directory.CreateDirectory(AppPaths.LocalDataDir);
-                await File.WriteAllTextAsync(_file, JsonSerializer.Serialize(new Saved(DateTimeOffset.Now, games)), ct).ConfigureAwait(false);
+                await File.WriteAllTextAsync(_file, JsonSerializer.Serialize(new Saved(DateTimeOffset.Now, games, ListVersion)), ct).ConfigureAwait(false);
             }
             else
             {
@@ -106,40 +114,116 @@ public sealed class GameCatalog
         }
     }
 
-    private static async Task AddFromSteamListAsync(List<GameInfo> games, CancellationToken ct)
+    internal sealed record Release(string Title, string? Page, DateTime Date);
+
+    internal sealed record SteamRow(int Id, string Title, DateTime Date, int Reviews);
+
+    private sealed record PageInfo(long Views, string? Image, bool IsGame);
+
+    /// <summary>Score är antalet som spelar just nu, eller en uppskattning av det för spel utanför Steam.</summary>
+    private sealed record Candidate(string Title, DateTime Date, int? SteamId, string? Image, double Score);
+
+    private static async Task<List<Candidate>> CandidatesAsync(CancellationToken ct)
     {
-        try
+        var steam = await SteamListAsync(ct).ConfigureAwait(false);
+        var (releases, pages) = await AllStoresAsync(ct).ConfigureAwait(false);
+        var views = new Dictionary<int, long>();
+        var elsewhere = new List<(Release Release, PageInfo Page)>();
+        foreach (var (release, page) in releases.DistinctBy(r => Key(r.Title)).Select(r => (r, pages[r.Page!])).OrderByDescending(x => x.Item2.Views).Take(40))
         {
-            var have = games.Select(g => Key(g.Title)).ToHashSet();
-            var limit = games.Count > 0 ? games.Count + MaxFromSteamList : MaxGames;
-            using var doc = JsonDocument.Parse(await Http.GetStringAsync(
-                "https://store.steampowered.com/search/results/?query&start=0&count=100&filter=topsellers&category1=998&os=win&infinite=1&l=english", ct).ConfigureAwait(false));
-            foreach (var id in NewIds(doc.RootElement.GetProperty("results_html").GetString() ?? "", DateTime.Today).Except(games.Select(g => g.SteamId ?? 0)).Take(MaxGames))
+            var id = steam.FirstOrDefault(s => Key(s.Title) == Key(release.Title))?.Id;
+            if (id is null)
             {
-                if (games.Count >= limit) break;
+                // Svarar inte Steam vet vi inte om spelet finns där, och då hoppas det över.
                 try
                 {
-                    if (await SteamGameAsync(id, ct).ConfigureAwait(false) is { } g && have.Add(Key(g.Title))) games.Add(g);
+                    id = await SteamIdAsync(release.Title, ct).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
                 {
-                    Log.Debug(ex, "Spelet {Id} kunde inte hämtas", id);
+                    Log.Debug(ex, "{Title} kunde inte sökas på Steam", release.Title);
+                    continue;
                 }
-                await Task.Delay(250, ct).ConfigureAwait(false);
+                await Task.Delay(400, ct).ConfigureAwait(false);
+                if (id is { } found) steam.Add(new SteamRow(found, release.Title, release.Date, 0));
+            }
+            if (id is { } i) views[i] = page.Views;
+            else if (page.IsGame) elsewhere.Add((release, page));
+        }
+
+        var played = new List<(SteamRow Game, double Players)>();
+        var ratios = new List<double>();
+        foreach (var s in steam.DistinctBy(s => s.Id))
+        {
+            var players = await PlayersAsync(s.Id, ct).ConfigureAwait(false);
+            // Call of Duty-spelen startas genom ett gemensamt program, och det är där Steam räknar spelarna.
+            if (players is null && s.Title.StartsWith("Call of Duty", StringComparison.OrdinalIgnoreCase)) players = await PlayersAsync(CallOfDutyLauncher, ct).ConfigureAwait(false);
+            if (players > 0 && views.TryGetValue(s.Id, out var v) && v > 0) ratios.Add((double)players / v);
+            // Utan spelarantal: recensionerna ger en grov storlek.
+            played.Add((s, players ?? s.Reviews / 10.0));
+        }
+        // Utanför Steam finns inget spelarantal. Intresset på Wikipedia räknas om med förhållandet hos spelen som har båda:
+        // i underkant för Steam-spel som också säljs i andra butiker, i överkant för spel som bara finns där.
+        ratios.Sort();
+        double Ratio(double at) => ratios.Count > 0 ? ratios[(int)(ratios.Count * at)] : 0.3;
+        var result = played.Select(p => new Candidate(p.Game.Title, p.Game.Date, p.Game.Id, null, Math.Max(p.Players, views.GetValueOrDefault(p.Game.Id) * Ratio(0.5)))).ToList();
+        result.AddRange(elsewhere.Select(e => new Candidate(e.Release.Title, e.Release.Date, null, e.Page.Image, e.Page.Views * Ratio(0.75))));
+        foreach (var c in result.OrderByDescending(c => c.Score).Take(40)) Log.Debug("Spel {Title}: {Score:0}", c.Title, c.Score);
+        return result;
+    }
+
+    private static async Task<GameInfo?> DetailsAsync(Candidate c, CancellationToken ct)
+    {
+        try
+        {
+            if (c.SteamId is { } id) return await SteamGameAsync(id, ct).ConfigureAwait(false) is { } g ? g with { Released = c.Date } : null;
+            var wiki = await WikiGameAsync(c.Title, ct).ConfigureAwait(false);
+            return (wiki ?? new GameInfo(c.Title, null, null, null, null, null, null)) with { Title = c.Title, Released = c.Date, Image = c.Image ?? wiki?.Image };
+        }
+        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
+        {
+            Log.Debug(ex, "{Title} kunde inte hämtas", c.Title);
+            return c.SteamId is null ? new GameInfo(c.Title, c.Date, null, null, c.Image, null, null) : null;
+        }
+    }
+
+    /// <summary>De nya spelen bland Steams 300 bäst säljande.</summary>
+    private static async Task<List<SteamRow>> SteamListAsync(CancellationToken ct)
+    {
+        var rows = new List<SteamRow>();
+        try
+        {
+            for (var start = 0; start < 300; start += 100)
+            {
+                using var doc = JsonDocument.Parse(await Http.GetStringAsync(
+                    $"https://store.steampowered.com/search/results/?query&start={start}&count=100&filter=topsellers&category1=998&os=win&infinite=1&l=english", ct).ConfigureAwait(false));
+                rows.AddRange(NewRows(doc.RootElement.GetProperty("results_html").GetString() ?? "", DateTime.Today));
+                await Task.Delay(500, ct).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
         {
             Log.Warning(ex, "Steams topplista kunde inte hämtas");
         }
+        return rows;
     }
 
-    internal sealed record Release(string Title, string? Page, DateTime Date);
-
-    /// <summary>De mest omtalade nya Windows-spelen, oavsett var de säljs.</summary>
-    private static async Task<List<GameInfo>> AllStoresAsync(CancellationToken ct)
+    private static async Task<int?> PlayersAsync(int id, CancellationToken ct)
     {
-        var games = new List<GameInfo>();
+        try
+        {
+            using var doc = JsonDocument.Parse(await Http.GetStringAsync($"https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid={id}", ct).ConfigureAwait(false));
+            return doc.RootElement.GetProperty("response").TryGetProperty("player_count", out var n) && n.GetInt32() is > 0 and var count ? count : null;
+        }
+        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Nya Windows-spel oavsett butik, med hur omtalade de är.</summary>
+    private static async Task<(List<Release> Releases, Dictionary<string, PageInfo> Pages)> AllStoresAsync(CancellationToken ct)
+    {
         try
         {
             var today = DateTime.Today;
@@ -148,30 +232,26 @@ public sealed class GameCatalog
             {
                 using var doc = JsonDocument.Parse(await WikipediaAsync($"parse&prop=wikitext&redirects=1&page=List_of_video_games_released_in_{year}", ct).ConfigureAwait(false));
                 if (doc.RootElement.TryGetProperty("parse", out var p))
-                    releases.AddRange(ReadReleases(p.GetProperty("wikitext").GetProperty("*").GetString() ?? "", year).Where(r => r.Date <= today && today - r.Date <= NewFor));
+                    releases.AddRange(ReadReleases(p.GetProperty("wikitext").GetProperty("*").GetString() ?? "", year).Where(r => r.Page is not null && r.Date <= today && today - r.Date <= NewFor));
             }
-            var pages = await PageInfoAsync(releases.Select(r => r.Page).OfType<string>().Distinct().ToList(), ct).ConfigureAwait(false);
-            foreach (var (r, page) in releases.Where(r => r.Page is not null && pages.ContainsKey(r.Page)).DistinctBy(r => Key(r.Title))
-                         .Select(r => (r, pages[r.Page!])).OrderByDescending(x => x.Item2.Views).Take(MaxGames))
-            {
-                var found = await ByTitleAsync(r.Title, ct).ConfigureAwait(false);
-                games.Add((found ?? new GameInfo(r.Title, null, null, null, null, null, null)) with { Title = r.Title, Released = r.Date, Image = found?.SteamId is not null ? found.Image ?? page.Image : page.Image ?? found?.Image });
-                await Task.Delay(250, ct).ConfigureAwait(false);
-            }
+            var pages = await PageInfoAsync(releases.Select(r => r.Page!).Distinct().ToList(), ct).ConfigureAwait(false);
+            releases.RemoveAll(r => !pages.ContainsKey(r.Page!));
+            return (releases, pages);
         }
         catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
         {
             Log.Warning(ex, "Listan över spelsläpp kunde inte hämtas");
+            return ([], []);
         }
-        return games;
     }
 
-    /// <summary>Rader med datum, titel och plattform. Bara spel för Windows tas med.</summary>
+    /// <summary>Rader med datum, titel, plattform och typ. Bara spel för Windows tas med, inte tillägg till äldre spel.</summary>
     internal static IEnumerable<Release> ReadReleases(string text, int year)
     {
         foreach (var row in Regex.Split(text, @"\n\|-[^\n]*"))
         {
-            if (Regex.Match(row, @"^\s*\|\s*(?:\{\{dts\|)?([A-Z][a-z]+ \d{1,2})\b[^\n]*\n\|\s*([^\n]+)\n\|\s*([^\n]+)") is not { Success: true } m) continue;
+            if (Regex.Match(row, @"^\s*\|\s*(?:\{\{dts\|)?([A-Z][a-z]+ \d{1,2})\b[^\n]*\n\|\s*([^\n]+)\n\|\s*([^\n]+)\n\|\s*([^\n]+)") is not { Success: true } m) continue;
+            if (m.Groups[4].Value.StartsWith("Expansion", StringComparison.OrdinalIgnoreCase)) continue;
             if (!Regex.IsMatch(m.Groups[3].Value, @"\bWIN\b") || !DateTime.TryParse($"{m.Groups[1].Value}, {year}", English, DateTimeStyles.None, out var date)) continue;
             var title = Plain(m.Groups[2].Value);
             if (title.Length is 0 or > 120) continue;
@@ -183,12 +263,12 @@ public sealed class GameCatalog
     }
 
     /// <summary>Sidvisningar de senaste två veckorna och omslagsbild, 50 sidor åt gången.</summary>
-    private static async Task<Dictionary<string, (long Views, string? Image)>> PageInfoAsync(IReadOnlyList<string> titles, CancellationToken ct)
+    private static async Task<Dictionary<string, PageInfo>> PageInfoAsync(IReadOnlyList<string> titles, CancellationToken ct)
     {
-        var info = new Dictionary<string, (long Views, string? Image)>();
+        var info = new Dictionary<string, PageInfo>();
         foreach (var chunk in titles.Chunk(50))
         {
-            var query = $"query&prop=pageviews%7Cpageimages&pvipdays=14&piprop=thumbnail&pithumbsize=460&pilimit=50&pilicense=any&titles={Uri.EscapeDataString(string.Join('|', chunk))}";
+            var query = $"query&prop=pageviews%7Cpageimages%7Cdescription&pvipdays=14&piprop=thumbnail&pithumbsize=460&pilimit=50&pilicense=any&titles={Uri.EscapeDataString(string.Join('|', chunk))}";
             var more = "";
             for (var i = 0; i < 10; i++)
             {
@@ -197,9 +277,10 @@ public sealed class GameCatalog
                 {
                     var title = p.GetProperty("title").GetString() ?? "";
                     var old = info.GetValueOrDefault(title);
-                    var views = p.TryGetProperty("pageviews", out var v) ? v.EnumerateObject().Sum(d => d.Value.ValueKind == JsonValueKind.Number ? d.Value.GetInt64() : 0) : 0;
+                    var views = p.TryGetProperty("pageviews", out var v) ? v.EnumerateObject().Sum(x => x.Value.ValueKind == JsonValueKind.Number ? x.Value.GetInt64() : 0) : 0;
                     var image = p.TryGetProperty("thumbnail", out var t) ? t.GetProperty("source").GetString() : null;
-                    info[title] = (Math.Max(old.Views, views), old.Image ?? (IsImageAddress(image) ? image : null));
+                    var game = p.TryGetProperty("description", out var d) && d.GetString()?.Contains("game", StringComparison.OrdinalIgnoreCase) == true;
+                    info[title] = new PageInfo(Math.Max(old?.Views ?? 0, views), old?.Image ?? (IsImageAddress(image) ? image : null), game || old?.IsGame == true);
                 }
                 if (!doc.RootElement.TryGetProperty("continue", out var c)) break;
                 more = string.Concat(c.EnumerateObject().Select(x => $"&{x.Name}={Uri.EscapeDataString(x.Value.ToString())}"));
@@ -208,30 +289,10 @@ public sealed class GameCatalog
         return info;
     }
 
-    /// <summary>Spelet med exakt den titeln, på Steam eller annars PCGamingWiki.</summary>
-    private static async Task<GameInfo?> ByTitleAsync(string title, CancellationToken ct)
+    private static async Task<int?> SteamIdAsync(string title, CancellationToken ct)
     {
-        try
-        {
-            using var doc = JsonDocument.Parse(await Http.GetStringAsync($"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(title)}&l=english&cc=us", ct).ConfigureAwait(false));
-            foreach (var item in doc.RootElement.GetProperty("items").EnumerateArray().Where(i => Key(i.GetProperty("name").GetString() ?? "") == Key(title)).Take(2))
-            {
-                if (await SteamGameAsync(item.GetProperty("id").GetInt32(), ct).ConfigureAwait(false) is { } g) return g;
-            }
-        }
-        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
-        {
-            Log.Debug(ex, "{Title} kunde inte sökas på Steam", title);
-        }
-        try
-        {
-            return await WikiGameAsync(title, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
-        {
-            Log.Debug(ex, "{Title} kunde inte hämtas från PCGamingWiki", title);
-            return null;
-        }
+        using var doc = JsonDocument.Parse(await Http.GetStringAsync($"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(title)}&l=english&cc=us", ct).ConfigureAwait(false));
+        return doc.RootElement.GetProperty("items").EnumerateArray().Where(i => Key(i.GetProperty("name").GetString() ?? "") == Key(title)).Select(i => (int?)i.GetProperty("id").GetInt32()).FirstOrDefault();
     }
 
     private static bool IsImageAddress(string? address) =>
@@ -254,30 +315,26 @@ public sealed class GameCatalog
         }
     }
 
-    /// <summary>Nysläppta spel ur topplistan, de största först, utan sexspel (Steams innehållsmärkning 3 och 4).</summary>
-    internal static IEnumerable<int> NewIds(string html, DateTime today)
+    /// <summary>Nysläppta spel ur topplistan, utan sexspel (Steams innehållsmärkning 3 och 4).</summary>
+    internal static IEnumerable<SteamRow> NewRows(string html, DateTime today)
     {
-        var found = new List<(int Id, double Weight)>();
         foreach (var row in html.Split("<a href=").Skip(1))
         {
             if (Regex.Match(row, "data-ds-appid=\"(\\d{1,9})\"") is not { Success: true } id) continue;
             if (Regex.Match(row, "data-ds-descids=\"\\[([\\d,]*)\\]\"").Groups[1].Value.Split(',').Any(x => x is "3" or "4")) continue;
             var date = Regex.Match(row, "search_released[^>]*>\\s*([^<]*?)\\s*<").Groups[1].Value;
-            if (DateTime.TryParse(date, English, DateTimeStyles.None, out var released) && released <= today && today - released <= NewFor)
-            {
-                // Många recensioner på kort tid = stort spel. Topplistan ensam lyfter fram småspel som råkar sälja bra en dag.
-                double.TryParse(Regex.Match(row, "of the ([\\d,]+) user reviews").Groups[1].Value, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var reviews);
-                found.Add((int.Parse(id.Groups[1].Value, CultureInfo.InvariantCulture), reviews / Math.Sqrt((today - released).TotalDays + 1)));
-            }
+            if (!DateTime.TryParse(date, English, DateTimeStyles.None, out var released) || released > today || today - released > NewFor) continue;
+            int.TryParse(Regex.Match(row, "of the ([\\d,]+) user reviews").Groups[1].Value, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var reviews);
+            var title = WebUtility.HtmlDecode(Regex.Match(row, "class=\"title\">([^<]*)<").Groups[1].Value);
+            yield return new SteamRow(int.Parse(id.Groups[1].Value, CultureInfo.InvariantCulture), title, released, reviews);
         }
-        return found.OrderByDescending(x => x.Weight).Select(x => x.Id);
     }
 
     private static async Task<GameInfo?> SteamGameAsync(int id, CancellationToken ct)
     {
         using var doc = JsonDocument.Parse(await Http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={id}&l=english", ct).ConfigureAwait(false));
         var game = ReadSteam(id, doc.RootElement);
-        if (game is null || PartScore.Gpus(game.Min?.Gpu).Count > 0) return game;
+        if (game is null || PartScore.GpuNeed(game.Min?.Gpu).Count > 0) return game;
         try
         {
             using var r = await Http.GetAsync($"{Wiki}api/appid.php?appid={id}", ct).ConfigureAwait(false);

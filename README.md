@@ -52,7 +52,7 @@ NightSight kan ligga i aktivitetsfältet och säga till när något händer:
 När du spelat en stund i helskärm får du en kort rapport: **kämpar datorn, eller finns det marginal?** Rapporten säger om grafikkortet eller processorn är flaskhalsen och om du kan höja eller bör sänka inställningarna i spelet.
 
 ### Klarar datorn spelet?
-Nya stora Windows-spel – oavsett vilken butik de säljs i – visas på startsidan och i menyn **Spel**, jämförda med din dator. Du kan också söka efter andra spel. Omdömet är en uppskattning utifrån de officiella kraven på Steam och PCGamingWiki – går det inte att avgöra säkert står det så.
+De mest spelade nya Windows-spelen – oavsett vilken butik de säljs i – visas på startsidan och i menyn **Spel**, jämförda med din dator. Du kan också söka efter andra spel. Omdömet är en uppskattning utifrån de officiella kraven på Steam och PCGamingWiki – går det inte att avgöra säkert står det så.
 
 ### Hårdvara
 Modell och detaljer för dator, processor, moderkort och BIOS, varje minnesmodul, grafikkort, skärmar, diskar, nätverk, ljud och batteri. Fläktar, klockfrekvenser, effekt och överklockning visas live – men bara när sidan är öppen.

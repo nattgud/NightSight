@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace NightSight.Core.Games;
 
-/// <summary>En processor eller ett grafikkort ur en text. Floor: modellen är nyare än tabellen och värdet är det minsta den bör klara.</summary>
-public sealed record Part(string Brand, double Score, bool Floor = false, bool RayTracing = false);
+/// <summary>En processor eller ett grafikkort ur en text. Floor: modellen är nyare än tabellen och värdet är det minsta den bör klara. Vague: kravet nämner ingen modell, så värdet är högt räknat och kan bara ge ett ja.</summary>
+public sealed record Part(string Brand, double Score, bool Floor = false, bool RayTracing = false, bool Vague = false);
 
 /// <summary>
 /// Ungefärlig spelprestanda utifrån modellnamnet. Värdena är egna, grova uppskattningar – därför krävs alltid en
@@ -132,7 +132,50 @@ public static partial class PartScore
         return found;
     }
 
-    private static string Clean(string s) => Trademark().Replace(s, "");
+    /// <summary>Ett krav på grafikkort. Nämns ingen modell räknas det om från grafikminnet, högt räknat.</summary>
+    public static IReadOnlyList<Part> GpuNeed(string? text)
+    {
+        var exact = Gpus(text);
+        if (exact.Count > 0 || string.IsNullOrWhiteSpace(text)) return exact;
+        if (Regex.IsMatch(text, @"RTX|ray.?trac", RegexOptions.IgnoreCase)) return [];
+        var sizes = VideoMemory().Matches(text).Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) / (m.Groups[2].Value is "M" or "m" ? 1024 : 1)).ToList();
+        if (sizes.Count > 0)
+        {
+            double? score = sizes.Max() switch { <= 1 => 25, <= 2 => 45, <= 3 => 55, <= 4 => 70, <= 6 => 105, <= 8 => 160, _ => null };
+            return score is { } s ? [new Part("", s, Vague: true)] : [];
+        }
+        return Regex.IsMatch(text, @"DirectX\s*(9|10|11)\b|DX\s*(9|10|11)\b|OpenGL|Shader Model [2-5]", RegexOptions.IgnoreCase) ? [new Part("", 45, Vague: true)] : [];
+    }
+
+    /// <summary>Ett krav på processor. "Core i5" eller "fyra kärnor" utan modell räknas som en ganska ny sådan.</summary>
+    public static IReadOnlyList<Part> CpuNeed(string? text)
+    {
+        var exact = Cpus(text);
+        if (exact.Count > 0 || string.IsNullOrWhiteSpace(text)) return exact;
+        text = Clean(text);
+        var scores = new List<double>();
+        foreach (Match m in Family().Matches(text)) scores.Add(m.Groups[1].Value switch { "3" => 60, "5" => 75, "7" => 90, _ => 100 });
+        foreach (Match m in Cores().Matches(text)) scores.Add(m.Groups[1].Value.ToLowerInvariant() switch { "dual" or "2" or "two" => 45, "quad" or "4" or "four" => 66, "6" or "six" or "hexa" => 84, "8" or "eight" or "octa" => 101, _ => 200 });
+        if (scores.Count == 0 && Clock().Match(text) is { Success: true } c && double.Parse(c.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture) <= 4) scores.Add(66);
+        return scores.Count > 0 ? [new Part("", scores.Max(), Vague: true)] : [];
+    }
+
+    private static string Clean(string s) => Dash().Replace(Trademark().Replace(s, ""), "-");
+
+    [GeneratedRegex(@"(?<![\d.])(\d{1,4})\s*([GM])i?B", RegexOptions.IgnoreCase)]
+    private static partial Regex VideoMemory();
+
+    [GeneratedRegex(@"(?:\bi|Ryzen\s*R?)([3579])\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Family();
+
+    [GeneratedRegex(@"\b(dual|quad|hexa|octa|two|four|six|eight|\d{1,2})[\s-]*cores?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Cores();
+
+    [GeneratedRegex(@"(\d(?:[.,]\d+)?)\s*GHz", RegexOptions.IgnoreCase)]
+    private static partial Regex Clock();
+
+    [GeneratedRegex(@"\s*[\u2010-\u2015\u2212]\s*")]
+    private static partial Regex Dash();
 
     [GeneratedRegex(@"[™®©]|\((?:TM|R)\)", RegexOptions.IgnoreCase)]
     private static partial Regex Trademark();
@@ -143,7 +186,7 @@ public static partial class PartScore
     [GeneratedRegex(@"\b(?:(?<nv>RTX|GTX|GT)[\s-]*(?<nvn>\d{3,4})(?!\d)\s*(?<ti>Ti\b)?\s*(?<sup>Super)?(?<mobile>M\b)?|Vega\s*(?<vega>56|64)|(?:RX|Radeon)[\s-]*(?<rx>\d{3,4})(?!\d|M\b)\s*(?<xt>XTX|XT|GRE)?(?<mobile>[MS]\b)?|RX[\s-]*(?<rx>\d{4})(?<mobile>M)\b|(?<r>R[79])\s*(?<rn>\d{3}X?)\b|HD\s*(?<hd>\d{4})\b|(?:Radeon\s*)(?<apu>[678][689]0M)|Arc\s*(?<arc>[AB]\d{3}))", RegexOptions.IgnoreCase)]
     private static partial Regex GpuName();
 
-    [GeneratedRegex(@"HD Graphics|Iris|Integrated|Radeon\s*(?:Vega \d\b|Graphics)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"HD Graphics|\bUHD\b|Intel\s*HD\b|Iris|Integrated|Radeon\s*(?:Vega \d\b|Graphics)", RegexOptions.IgnoreCase)]
     private static partial Regex Integrated();
 
     [GeneratedRegex(@"\bi([3579])[\s-]*(\d{4,5})([A-Z]*)", RegexOptions.IgnoreCase)]

@@ -7,7 +7,7 @@
             <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// SPEL', En='// GAMES'}" />
             <TextBlock Style="{StaticResource H1}" Margin="0,6,0,0" Text="{c:T Sv='Klarar datorn spelet?', En='Can the PC run the game?'}" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="680" HorizontalAlignment="Left"
-                       Text="{c:T Sv='Nya stora Windows-spel från alla butiker, jämförda med din dator. Omdömet är en uppskattning utifrån spelets officiella krav. Klicka på ett spel för att se detaljerna.', En='New big Windows games from all stores, compared with your PC. The verdict is an estimate based on the official requirements of the game. Click a game to see the details.'}" />
+                       Text="{c:T Sv='De mest spelade nya Windows-spelen, oavsett butik, jämförda med din dator. Omdömet är en uppskattning utifrån spelets officiella krav. Klicka på ett spel för att se detaljerna.', En='The most played new Windows games from any store, compared with your PC. The verdict is an estimate based on the official requirements of the game. Click a game to see the details.'}" />
 
             <Grid Margin="0,20,0,0">
                 <Grid.ColumnDefinitions>

@@ -23,10 +23,20 @@ public class GameFitTests
             "Intel Core i7-8700K or AMD Ryzen 5 3600X", "NVIDIA GeForce GTX 1070 8 GB or AMD Radeon RX Vega 56 8 GB"), new PcSpec(cpu, gpu, ram, 500)).Verdict);
 
     [Theory]
-    [InlineData("Intel Core i5 3.2 GHz", "NVIDIA GeForce GTX 1060")]
-    [InlineData("Intel Core i5-8400", "DirectX 12 compatible card with 6 GB")]
-    public void VagueRequirementsAreNeverYes(string cpu, string gpu) =>
-        Assert.Equal(Verdict.Unsure, GameFit.Judge(Game(cpu, gpu, 8), new PcSpec("AMD Ryzen 7 9800X3D 8-Core Processor", "NVIDIA GeForce RTX 5090", 64, 500)).Verdict);
+    [InlineData("Intel Core i5 or AMD Ryzen", "Intel UHD 630 or Better")]
+    [InlineData("i3–4150 CPU", "Intel HD Graphics Family")]
+    [InlineData("Intel Core i5 quad core, 2.5ghz", "NVIDIA GTX 760 / AMD RX 560")]
+    [InlineData("Quad core processor", "DirectX 11 compatible card with 4 GB VRAM")]
+    [InlineData("2.4 GHz", "DirectX 11")]
+    public void MinimumAloneIsEnoughToBePlayable(string cpu, string gpu) =>
+        Assert.Equal(Verdict.Playable, GameFit.Judge(Game(cpu, gpu, 8), new PcSpec("AMD Ryzen 7 7435HS", "NVIDIA GeForce RTX 4060 Laptop GPU", 16, 500)).Verdict);
+
+    [Theory]
+    [InlineData("Intel Core i5", "NVIDIA GeForce GTX 1060", "Intel(R) Core(TM) i5-2500K CPU", "NVIDIA GeForce RTX 3060")]
+    [InlineData("Intel Core i5-8400", "8 GB VRAM", "Intel(R) Core(TM) i5-9400F CPU", "NVIDIA GeForce GTX 1060 6GB")]
+    [InlineData("To be announced", "To be announced", "AMD Ryzen 7 9800X3D 8-Core Processor", "NVIDIA GeForce RTX 5090")]
+    public void VagueRequirementsNeverGiveNoOrAGuess(string cpu, string gpu, string myCpu, string myGpu) =>
+        Assert.Equal(Verdict.Unsure, GameFit.Judge(Game(cpu, gpu, 8), new PcSpec(myCpu, myGpu, 64, 500)).Verdict);
 
     [Fact]
     public void RayTracingOnlyRequirementIsNotAYesForOlderCards() =>
@@ -59,13 +69,13 @@ public class GameFitTests
     {
         static string Row(int id, string date, string tags) => $"<a href=\"x\" data-ds-appid=\"{id}\" data-ds-descids=\"[{tags}]\"><div class=\"search_released responsive_secondrow\">\n {date} </div>";
         var html = Row(1, "Dec 3, 2026", "2,5") + Row(2, "Mar 25, 2013", "") + Row(3, "Dec 3, 2026", "3") + Row(4, "Coming soon", "") + Row(5, "Dec 30, 2026", "");
-        Assert.Equal(new[] { 1 }, GameCatalog.NewIds(html, new DateTime(2026, 12, 11)));
+        Assert.Equal(1, Assert.Single(GameCatalog.NewRows(html, new DateTime(2026, 12, 11))).Id);
     }
 
     [Fact]
     public void ReadsWindowsReleasesFromAnyStore()
     {
-        const string text = "{|\n|-\n| October 29\n| ''[[Mouthwashing (video game)|Mouthwashing]]''\n| NS, PS4\n| Port\n|-\n| October 29\n| ''[[Phantom Blade Zero]]''\n| WIN, PS5\n| Original\n|-\n| October 30\n| ''[[Trinity Trigger]] DX''\n| WIN\n| Port\n|}";
+        const string text = "{|\n|-\n| October 29\n| ''[[Mouthwashing (video game)|Mouthwashing]]''\n| NS, PS4\n| Port\n|-\n| October 29\n| ''[[Phantom Blade Zero]]''\n| WIN, PS5\n| Original\n|-\n| October 30\n| ''[[Trinity Trigger]] DX''\n| WIN\n| Port\n|-\n| October 30\n| ''[[Old Game]]''\n| WIN\n| Expansion\n|}";
         Assert.Equal(new[] { new GameCatalog.Release("Phantom Blade Zero", "Phantom Blade Zero", new(2026, 10, 29)), new("Trinity Trigger DX", null, new(2026, 10, 30)) },
             GameCatalog.ReadReleases(text, 2026));
     }
