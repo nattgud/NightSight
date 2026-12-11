@@ -62,6 +62,14 @@ public class GameFitTests
         Assert.Equal(new[] { 1 }, GameCatalog.NewIds(html, new DateTime(2026, 12, 11)));
     }
 
+    [Fact]
+    public void ReadsWindowsReleasesFromAnyStore()
+    {
+        const string text = "{|\n|-\n| October 29\n| ''[[Mouthwashing (video game)|Mouthwashing]]''\n| NS, PS4\n| Port\n|-\n| October 29\n| ''[[Phantom Blade Zero]]''\n| WIN, PS5\n| Original\n|-\n| October 30\n| ''[[Trinity Trigger]] DX''\n| WIN\n| Port\n|}";
+        Assert.Equal(new[] { new GameCatalog.Release("Phantom Blade Zero", "Phantom Blade Zero", new(2026, 10, 29)), new("Trinity Trigger DX", null, new(2026, 10, 30)) },
+            GameCatalog.ReadReleases(text, 2026));
+    }
+
     [Theory]
     [InlineData("steam:230410", true)]
     [InlineData("steam:1/../x", false)]

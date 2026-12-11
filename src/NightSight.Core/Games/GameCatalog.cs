@@ -9,12 +9,15 @@ using Serilog;
 namespace NightSight.Core.Games;
 
 /// <summary>
-/// Nya, populära PC-spel från Steams topplista, högst en gång per dygn. Krav som saknas hos Steam, och spel som inte
-/// säljs där, hämtas från PCGamingWiki. Går något fel används den senast sparade listan. Inget om datorn skickas.
+/// Nya, stora Windows-spel oavsett butik, högst en gång per dygn. Wikipedias lista över årets släpp säger vad som är nytt
+/// på Windows och sidvisningarna vad som är störst; Steams topplista fyller på med spel som saknas där. Kraven kommer
+/// från Steam eller PCGamingWiki. Går något fel används den senast sparade listan. Inget om datorn skickas.
 /// </summary>
 public sealed class GameCatalog
 {
-    private const int MaxGames = 18;
+    private const int MaxGames = 24;
+    private const int MaxFromSteamList = 8;
+    private const string Wikipedia = "https://en.wikipedia.org/w/api.php?format=json&action=";
     private const string Wiki = "https://www.pcgamingwiki.com/";
     private static readonly TimeSpan NewFor = TimeSpan.FromDays(120);
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
@@ -25,9 +28,36 @@ public sealed class GameCatalog
 
     private static HttpClient CreateClient()
     {
-        var c = new HttpClient { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 5_000_000 };
+        var c = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 5_000_000 };
         c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; NightSight)");
         return c;
+    }
+
+    private static async Task<string> WikipediaAsync(string query, CancellationToken ct)
+    {
+        using var r = await PoliteAsync(Wikipedia + query, ct).ConfigureAwait(false);
+        return await r.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Ber servern oss vänta gör vi det och försöker igen, högst två gånger.</summary>
+    private static async Task<HttpResponseMessage> PoliteAsync(string address, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, address);
+            request.Headers.UserAgent.ParseAdd("NightSight/1.0 (Windows desktop app)");
+            var r = await Http.SendAsync(request, ct).ConfigureAwait(false);
+            if (r.StatusCode != HttpStatusCode.TooManyRequests || attempt == 2)
+            {
+                if (r.IsSuccessStatusCode) return r;
+                r.Dispose();
+                throw new HttpRequestException(null, null, r.StatusCode);
+            }
+            var wait = r.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(3 * (attempt + 1));
+            r.Dispose();
+            if (wait > TimeSpan.FromSeconds(30)) throw new HttpRequestException(null, null, HttpStatusCode.TooManyRequests);
+            await Task.Delay(wait, ct).ConfigureAwait(false);
+        }
     }
 
     private static bool IsNetworkError(Exception ex) =>
@@ -56,21 +86,8 @@ public sealed class GameCatalog
     {
         try
         {
-            var games = new List<GameInfo>();
-            using var doc = JsonDocument.Parse(await Http.GetStringAsync(
-                "https://store.steampowered.com/search/results/?query&start=0&count=100&filter=topsellers&category1=998&os=win&infinite=1&l=english", ct).ConfigureAwait(false));
-            foreach (var id in NewIds(doc.RootElement.GetProperty("results_html").GetString() ?? "", DateTime.Today).Take(MaxGames))
-            {
-                try
-                {
-                    if (await SteamGameAsync(id, ct).ConfigureAwait(false) is { } g) games.Add(g);
-                }
-                catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
-                {
-                    Log.Debug(ex, "Spelet {Id} kunde inte hämtas", id);
-                }
-                await Task.Delay(250, ct).ConfigureAwait(false);
-            }
+            var games = await AllStoresAsync(ct).ConfigureAwait(false);
+            await AddFromSteamListAsync(games, ct).ConfigureAwait(false);
             if (games.Count > 0)
             {
                 Directory.CreateDirectory(AppPaths.LocalDataDir);
@@ -86,6 +103,154 @@ public sealed class GameCatalog
         {
             Log.Warning(ex, "Spellistan kunde inte hämtas – den sparade används");
             return [];
+        }
+    }
+
+    private static async Task AddFromSteamListAsync(List<GameInfo> games, CancellationToken ct)
+    {
+        try
+        {
+            var have = games.Select(g => Key(g.Title)).ToHashSet();
+            var limit = games.Count > 0 ? games.Count + MaxFromSteamList : MaxGames;
+            using var doc = JsonDocument.Parse(await Http.GetStringAsync(
+                "https://store.steampowered.com/search/results/?query&start=0&count=100&filter=topsellers&category1=998&os=win&infinite=1&l=english", ct).ConfigureAwait(false));
+            foreach (var id in NewIds(doc.RootElement.GetProperty("results_html").GetString() ?? "", DateTime.Today).Except(games.Select(g => g.SteamId ?? 0)).Take(MaxGames))
+            {
+                if (games.Count >= limit) break;
+                try
+                {
+                    if (await SteamGameAsync(id, ct).ConfigureAwait(false) is { } g && have.Add(Key(g.Title))) games.Add(g);
+                }
+                catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
+                {
+                    Log.Debug(ex, "Spelet {Id} kunde inte hämtas", id);
+                }
+                await Task.Delay(250, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
+        {
+            Log.Warning(ex, "Steams topplista kunde inte hämtas");
+        }
+    }
+
+    internal sealed record Release(string Title, string? Page, DateTime Date);
+
+    /// <summary>De mest omtalade nya Windows-spelen, oavsett var de säljs.</summary>
+    private static async Task<List<GameInfo>> AllStoresAsync(CancellationToken ct)
+    {
+        var games = new List<GameInfo>();
+        try
+        {
+            var today = DateTime.Today;
+            var releases = new List<Release>();
+            foreach (var year in new[] { today.Year, (today - NewFor).Year }.Distinct())
+            {
+                using var doc = JsonDocument.Parse(await WikipediaAsync($"parse&prop=wikitext&redirects=1&page=List_of_video_games_released_in_{year}", ct).ConfigureAwait(false));
+                if (doc.RootElement.TryGetProperty("parse", out var p))
+                    releases.AddRange(ReadReleases(p.GetProperty("wikitext").GetProperty("*").GetString() ?? "", year).Where(r => r.Date <= today && today - r.Date <= NewFor));
+            }
+            var pages = await PageInfoAsync(releases.Select(r => r.Page).OfType<string>().Distinct().ToList(), ct).ConfigureAwait(false);
+            foreach (var (r, page) in releases.Where(r => r.Page is not null && pages.ContainsKey(r.Page)).DistinctBy(r => Key(r.Title))
+                         .Select(r => (r, pages[r.Page!])).OrderByDescending(x => x.Item2.Views).Take(MaxGames))
+            {
+                var found = await ByTitleAsync(r.Title, ct).ConfigureAwait(false);
+                games.Add((found ?? new GameInfo(r.Title, null, null, null, null, null, null)) with { Title = r.Title, Released = r.Date, Image = found?.SteamId is not null ? found.Image ?? page.Image : page.Image ?? found?.Image });
+                await Task.Delay(250, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
+        {
+            Log.Warning(ex, "Listan över spelsläpp kunde inte hämtas");
+        }
+        return games;
+    }
+
+    /// <summary>Rader med datum, titel och plattform. Bara spel för Windows tas med.</summary>
+    internal static IEnumerable<Release> ReadReleases(string text, int year)
+    {
+        foreach (var row in Regex.Split(text, @"\n\|-[^\n]*"))
+        {
+            if (Regex.Match(row, @"^\s*\|\s*(?:\{\{dts\|)?([A-Z][a-z]+ \d{1,2})\b[^\n]*\n\|\s*([^\n]+)\n\|\s*([^\n]+)") is not { Success: true } m) continue;
+            if (!Regex.IsMatch(m.Groups[3].Value, @"\bWIN\b") || !DateTime.TryParse($"{m.Groups[1].Value}, {year}", English, DateTimeStyles.None, out var date)) continue;
+            var title = Plain(m.Groups[2].Value);
+            if (title.Length is 0 or > 120) continue;
+            // Länken räknas bara om den går till spelet självt, inte till spelserien eller originalet.
+            var page = Regex.Match(m.Groups[2].Value, @"\[\[([^\]|#]+)(?:\||\]\])").Groups[1].Value.Trim();
+            var same = page.Length > 0 && Key(Regex.Replace(page, @"\s*\([^)]*\)$", "")) == Key(title);
+            yield return new Release(title, same ? page : null, date);
+        }
+    }
+
+    /// <summary>Sidvisningar de senaste två veckorna och omslagsbild, 50 sidor åt gången.</summary>
+    private static async Task<Dictionary<string, (long Views, string? Image)>> PageInfoAsync(IReadOnlyList<string> titles, CancellationToken ct)
+    {
+        var info = new Dictionary<string, (long Views, string? Image)>();
+        foreach (var chunk in titles.Chunk(50))
+        {
+            var query = $"query&prop=pageviews%7Cpageimages&pvipdays=14&piprop=thumbnail&pithumbsize=460&pilimit=50&pilicense=any&titles={Uri.EscapeDataString(string.Join('|', chunk))}";
+            var more = "";
+            for (var i = 0; i < 10; i++)
+            {
+                using var doc = JsonDocument.Parse(await WikipediaAsync(query + more, ct).ConfigureAwait(false));
+                foreach (var p in doc.RootElement.GetProperty("query").GetProperty("pages").EnumerateObject().Select(x => x.Value))
+                {
+                    var title = p.GetProperty("title").GetString() ?? "";
+                    var old = info.GetValueOrDefault(title);
+                    var views = p.TryGetProperty("pageviews", out var v) ? v.EnumerateObject().Sum(d => d.Value.ValueKind == JsonValueKind.Number ? d.Value.GetInt64() : 0) : 0;
+                    var image = p.TryGetProperty("thumbnail", out var t) ? t.GetProperty("source").GetString() : null;
+                    info[title] = (Math.Max(old.Views, views), old.Image ?? (IsImageAddress(image) ? image : null));
+                }
+                if (!doc.RootElement.TryGetProperty("continue", out var c)) break;
+                more = string.Concat(c.EnumerateObject().Select(x => $"&{x.Name}={Uri.EscapeDataString(x.Value.ToString())}"));
+            }
+        }
+        return info;
+    }
+
+    /// <summary>Spelet med exakt den titeln, på Steam eller annars PCGamingWiki.</summary>
+    private static async Task<GameInfo?> ByTitleAsync(string title, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(await Http.GetStringAsync($"https://store.steampowered.com/api/storesearch/?term={Uri.EscapeDataString(title)}&l=english&cc=us", ct).ConfigureAwait(false));
+            foreach (var item in doc.RootElement.GetProperty("items").EnumerateArray().Where(i => Key(i.GetProperty("name").GetString() ?? "") == Key(title)).Take(2))
+            {
+                if (await SteamGameAsync(item.GetProperty("id").GetInt32(), ct).ConfigureAwait(false) is { } g) return g;
+            }
+        }
+        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
+        {
+            Log.Debug(ex, "{Title} kunde inte sökas på Steam", title);
+        }
+        try
+        {
+            return await WikiGameAsync(title, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
+        {
+            Log.Debug(ex, "{Title} kunde inte hämtas från PCGamingWiki", title);
+            return null;
+        }
+    }
+
+    private static bool IsImageAddress(string? address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var u) && u.Scheme == "https"
+        && (u.Host.EndsWith(".steamstatic.com", StringComparison.Ordinal) || u.Host is "upload.wikimedia.org" or "thumb.wikimedia.org");
+
+    /// <summary>Spelbilden, eller null om den inte gick att hämta.</summary>
+    public static async Task<byte[]?> ImageAsync(string address)
+    {
+        if (!IsImageAddress(address)) return null;
+        try
+        {
+            using var r = await PoliteAsync(address, default).ConfigureAwait(false);
+            return await r.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsNetworkError(ex))
+        {
+            Log.Debug(ex, "Spelbilden kunde inte hämtas");
+            return null;
         }
     }
 
@@ -119,7 +284,7 @@ public sealed class GameCatalog
             var path = r.RequestMessage?.RequestUri?.AbsolutePath ?? "";
             if (r.IsSuccessStatusCode && path.StartsWith("/wiki/", StringComparison.Ordinal)
                 && await WikiGameAsync(Uri.UnescapeDataString(path[6..]).Replace('_', ' '), ct).ConfigureAwait(false) is { Min.Gpu: not null } wiki)
-                return game with { Min = wiki.Min, Rec = wiki.Rec, WikiPage = wiki.WikiPage };
+                return game with { Min = wiki.Min, Rec = wiki.Rec, WikiPage = wiki.WikiPage, Image = game.Image ?? wiki.Image };
         }
         catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
         {
@@ -133,8 +298,7 @@ public sealed class GameCatalog
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(id.ToString(CultureInfo.InvariantCulture), out var app)
             || !app.TryGetProperty("data", out var d) || d.ValueKind != JsonValueKind.Object || d.GetProperty("type").GetString() != "game") return null;
         DateTime? released = d.TryGetProperty("release_date", out var rd) && DateTime.TryParse(rd.GetProperty("date").GetString(), English, DateTimeStyles.None, out var date) ? date : null;
-        var image = d.TryGetProperty("header_image", out var h) && Uri.TryCreate(h.GetString(), UriKind.Absolute, out var u)
-                    && u.Scheme == "https" && u.Host.EndsWith(".steamstatic.com", StringComparison.Ordinal) ? u.AbsoluteUri : null;
+        var image = d.TryGetProperty("header_image", out var h) && IsImageAddress(h.GetString()) ? h.GetString() : null;
         // Steam skickar en tom lista i stället för ett objekt när krav saknas.
         var req = d.TryGetProperty("pc_requirements", out var p) && p.ValueKind == JsonValueKind.Object ? p : default;
         return new GameInfo(d.GetProperty("name").GetString() ?? "?", released, id, null, image, Spec("minimum"), Spec("recommended"));
@@ -157,9 +321,42 @@ public sealed class GameCatalog
     {
         using var doc = JsonDocument.Parse(await Http.GetStringAsync(
             $"{Wiki}w/api.php?action=parse&format=json&prop=wikitext&redirects=1&page={Uri.EscapeDataString(page)}", ct).ConfigureAwait(false));
-        return doc.RootElement.TryGetProperty("parse", out var parse)
-            ? ReadWiki(parse.GetProperty("title").GetString() ?? page, parse.GetProperty("wikitext").GetProperty("*").GetString() ?? "")
-            : null;
+        if (!doc.RootElement.TryGetProperty("parse", out var parse)) return null;
+        var text = parse.GetProperty("wikitext").GetProperty("*").GetString() ?? "";
+        var game = ReadWiki(parse.GetProperty("title").GetString() ?? page, text);
+        return game is null ? null : game with { Image = await CoverAsync(game.Title, ct).ConfigureAwait(false) };
+    }
+
+    /// <summary>Omslaget från Wikipedia, för spel som inte finns på Steam.</summary>
+    private static async Task<string?> CoverAsync(string title, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(await WikipediaAsync(
+                $"query&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=460&pilicense=any&titles={Uri.EscapeDataString($"{title} (video game)|{title}")}", ct).ConfigureAwait(false));
+            var pages = doc.RootElement.GetProperty("query").GetProperty("pages").EnumerateObject().Select(x => x.Value).Where(p => !p.TryGetProperty("missing", out _))
+                .OrderByDescending(p => p.GetProperty("title").GetString()!.EndsWith("(video game)", StringComparison.Ordinal)).ToList();
+            if (pages.Select(p => p.TryGetProperty("thumbnail", out var t) ? t.GetProperty("source").GetString() : null).FirstOrDefault(IsImageAddress) is { } image) return image;
+            return pages.Count > 0 ? await InfoboxImageAsync(pages[0].GetProperty("title").GetString()!, ct).ConfigureAwait(false) : null;
+        }
+        catch (Exception ex) when (IsNetworkError(ex) && !ct.IsCancellationRequested)
+        {
+            Log.Debug(ex, "Omslaget till {Title} kunde inte hittas", title);
+            return null;
+        }
+    }
+
+    /// <summary>Bilden i faktarutan, oftast spelets logotyp, när sidan inte har något omslag.</summary>
+    private static async Task<string?> InfoboxImageAsync(string page, CancellationToken ct)
+    {
+        using var doc = JsonDocument.Parse(await WikipediaAsync($"parse&prop=wikitext&section=0&page={Uri.EscapeDataString(page)}", ct).ConfigureAwait(false));
+        var text = doc.RootElement.GetProperty("parse").GetProperty("wikitext").GetProperty("*").GetString() ?? "";
+        var file = Regex.Match(text, @"^\s*\|\s*(?:image|logo)\s*=[^\n]*?(?:(?:File|Image):)?([^\[\]|=:{}\n]+\.(?:svg|png|jpe?g))", RegexOptions.Multiline | RegexOptions.IgnoreCase).Groups[1].Value.Trim();
+        if (file.Length == 0) return null;
+        using var info = JsonDocument.Parse(await WikipediaAsync($"query&prop=imageinfo&iiprop=url&iiurlwidth=460&titles={Uri.EscapeDataString("File:" + file)}", ct).ConfigureAwait(false));
+        var found = info.RootElement.GetProperty("query").GetProperty("pages").EnumerateObject().First().Value;
+        var address = found.TryGetProperty("imageinfo", out var i) && i[0].TryGetProperty("thumburl", out var t) ? t.GetString() : null;
+        return IsImageAddress(address) ? address : null;
     }
 
     internal static GameInfo? ReadWiki(string page, string text)

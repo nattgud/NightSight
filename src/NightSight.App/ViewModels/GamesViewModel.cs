@@ -28,6 +28,7 @@ public sealed partial class GameItem : ObservableObject
 {
     private readonly GameInfo _game;
     private ImageSource? _image;
+    private bool _imageAsked;
 
     public GameItem(GameInfo game, PcSpec pc)
     {
@@ -55,28 +56,51 @@ public sealed partial class GameItem : ObservableObject
 
     [ObservableProperty] private bool _isOpen;
 
-    /// <summary>Hämtas först när den visas. Går det inte förblir rutan tom.</summary>
+    /// <summary>Hämtas först när den visas.</summary>
     public ImageSource? Image
     {
         get
         {
-            if (_image is not null || _game.Image is null) return _image;
-            try
+            if (!_imageAsked && _game.Image is { } address)
             {
-                var b = new BitmapImage();
-                b.BeginInit();
-                b.UriSource = new Uri(_game.Image);
-                b.DecodePixelWidth = 460;
-                b.EndInit();
-                _image = b;
-            }
-            catch (Exception ex)
-            {
-                Log.Debug(ex, "Spelbilden kunde inte visas");
+                _imageAsked = true;
+                _ = LoadImageAsync(address);
             }
             return _image;
         }
     }
+
+    private async Task LoadImageAsync(string address)
+    {
+        try
+        {
+            _image = await Task.Run(async () =>
+            {
+                if (await GameCatalog.ImageAsync(address) is not { } bytes) return null;
+                var b = new BitmapImage();
+                b.BeginInit();
+                b.CacheOption = BitmapCacheOption.OnLoad;
+                b.StreamSource = new System.IO.MemoryStream(bytes);
+                b.DecodePixelWidth = 460;
+                b.EndInit();
+                b.Freeze();
+                return b;
+            });
+            // Gick det inte försöker vi igen nästa gång spelet visas; tills dess står titeln i rutan.
+            if (_image is null) _imageAsked = false;
+            else OnPropertyChanged(nameof(Image));
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Spelbilden kunde inte visas");
+        }
+    }
+
+    /// <summary>Steams bilder är liggande och fyller rutan; stående omslag visas hela.</summary>
+    public Stretch ImageStretch => _game.Image?.Contains("steamstatic", StringComparison.Ordinal) == true ? Stretch.UniformToFill : Stretch.Uniform;
+
+    /// <summary>Logotyper är ofta svarta på genomskinlig botten och syns bara mot ljus bakgrund.</summary>
+    public bool IsLogo => _game.Image?.Contains(".svg", StringComparison.OrdinalIgnoreCase) == true;
 
     [RelayCommand] private void Toggle() => IsOpen = !IsOpen;
     [RelayCommand] private void OpenSteam() => ShortcutLauncher.Open("steam:" + _game.SteamId);

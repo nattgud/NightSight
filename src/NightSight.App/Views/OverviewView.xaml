@@ -100,7 +100,12 @@
                             <ColumnDefinition Width="321" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Background="{StaticResource LineBrush}"><Image Source="{Binding Image}" Stretch="UniformToFill" /></Border>
+                        <Border Background="{StaticResource LineBrush}"><Grid>
+                            <TextBlock Style="{StaticResource H3}" FontSize="18" Margin="8" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Title}"
+                                       Visibility="{Binding Image, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+                            <Border Background="#C9D1DC" Visibility="{Binding IsLogo, Converter={StaticResource Visible}}" />
+                            <Image Margin="2" Source="{Binding Image}" Stretch="{Binding ImageStretch}" />
+                        </Grid></Border>
                         <StackPanel Grid.Column="1" Margin="22,0,6,0" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource H2}" Text="{Binding Title}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
@@ -109,7 +114,7 @@
                                 </Border>
                                 <TextBlock Style="{StaticResource Mono}" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Text="{Binding Released}" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxHeight="40" TextTrimming="CharacterEllipsis" Text="{Binding Summary}" />
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxHeight="44" TextWrapping="Wrap" Text="{Binding Summary}" />
                             <Button Style="{StaticResource LinkButton}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="{c:T Sv='Visa detaljer →', En='Show details →'}"
                                     Command="{Binding DataContext.OpenGameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                         </StackPanel>

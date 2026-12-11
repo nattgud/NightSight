@@ -7,7 +7,7 @@
             <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// SPEL', En='// GAMES'}" />
             <TextBlock Style="{StaticResource H1}" Margin="0,6,0,0" Text="{c:T Sv='Klarar datorn spelet?', En='Can the PC run the game?'}" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="680" HorizontalAlignment="Left"
-                       Text="{c:T Sv='Populära spel från de senaste månaderna, jämförda med din dator. Omdömet är en uppskattning utifrån spelets officiella krav. Klicka på ett spel för att se detaljerna.', En='Popular games from the last few months, compared with your PC. The verdict is an estimate based on the official requirements of the game. Click a game to see the details.'}" />
+                       Text="{c:T Sv='Nya stora Windows-spel från alla butiker, jämförda med din dator. Omdömet är en uppskattning utifrån spelets officiella krav. Klicka på ett spel för att se detaljerna.', En='New big Windows games from all stores, compared with your PC. The verdict is an estimate based on the official requirements of the game. Click a game to see the details.'}" />
 
             <Grid Margin="0,20,0,0">
                 <Grid.ColumnDefinitions>
@@ -47,7 +47,12 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Height="70" Background="{StaticResource LineBrush}"><Image Source="{Binding Image}" Stretch="UniformToFill" /></Border>
+                                        <Border Height="70" Background="{StaticResource LineBrush}"><Grid>
+                            <TextBlock Style="{StaticResource H3}" FontSize="12" Margin="8" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Title}"
+                                       Visibility="{Binding Image, Converter={StaticResource Visible}, ConverterParameter=invert}" />
+                            <Border Background="#C9D1DC" Visibility="{Binding IsLogo, Converter={StaticResource Visible}}" />
+                            <Image Margin="2" Source="{Binding Image}" Stretch="{Binding ImageStretch}" />
+                        </Grid></Border>
                                         <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
                                             <TextBlock Style="{StaticResource H3}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                             <TextBlock Style="{StaticResource Mono}" Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="{Binding Released}" />
@@ -93,7 +98,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="{c:T Sv='Källor: Steam och PCGamingWiki. Inget om din dator skickas dit.', En='Sources: Steam and PCGamingWiki. Nothing about your PC is sent there.'}" />
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="{c:T Sv='Källor: Wikipedia, Steam och PCGamingWiki. Inget om din dator skickas dit.', En='Sources: Wikipedia, Steam and PCGamingWiki. Nothing about your PC is sent there.'}" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>
