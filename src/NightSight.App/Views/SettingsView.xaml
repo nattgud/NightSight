@@ -51,6 +51,13 @@
                             <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding GameSessionReports}" Content="{c:T Sv='Analysera belastningen när jag spelar', En='Analyze the load while I play'}" />
                             <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding DailyCheck}" Content="{c:T Sv='Daglig kontroll – avisera om nya allvarliga problem och dolda hot', En='Daily check – notify about new serious problems and hidden threats'}" />
                             <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,4" IsChecked="{Binding EventLogAlerts}" Content="{c:T Sv='Varna för allvarliga fel i händelseloggen', En='Warn about serious errors in the event log'}" />
+                            <StackPanel Visibility="{Binding NanoleafConnected, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding NanoleafWarning}" Content="{c:T Sv='Blinka rött med Nanoleaf-slingan vid fara', En='Flash the Nanoleaf strip red when in danger'}" />
+                                <TextBlock Style="{StaticResource Muted}" Margin="54,4,0,0" FontSize="12" TextWrapping="Wrap"
+                                           Text="{c:T Sv='När processorn eller grafikkortet är för varmt, eller en disk håller på att gå sönder. Nanoleafs program pausas några sekunder och fortsätter sedan av sig självt.', En='When the processor or graphics card is too hot, or a disk is failing. The Nanoleaf app is paused for a few seconds and then continues by itself.'}" />
+                                <Button Style="{StaticResource LinkButton}" Margin="54,6,0,0" HorizontalAlignment="Left" Content="{c:T Sv='Testa blinket', En='Test the flash'}" Command="{Binding TestNanoleafCommand}" />
+                                <TextBlock Style="{StaticResource Muted}" Margin="54,4,0,0" FontSize="12" TextWrapping="Wrap" Text="{Binding NanoleafStatus}" Visibility="{Binding NanoleafStatus, Converter={StaticResource Visible}}" />
+                            </StackPanel>
                             <StackPanel Visibility="{Binding IsLaptop, Converter={StaticResource Visible}}" Margin="0,10,0,0">
                                 <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding LaptopHighPerformance}" Content="{c:T Sv='Tillåt Hög prestanda när laddaren sitter i', En='Allow High performance when the charger is connected'}" />
                                 <TextBlock Style="{StaticResource Muted}" Margin="54,4,0,0" FontSize="12"

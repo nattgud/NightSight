@@ -36,6 +36,7 @@ public sealed class MonitorService : IDisposable
     private long _tick;
     private DateTimeOffset _lastPcie = DateTimeOffset.MinValue;
     private readonly GameSessionTracker _games;
+    private readonly DangerState _danger = new();
     private ForegroundApp? _foreground;
     public const int MaxStoredSessions = 20;
     private const int DailyEveryTicks = 30;     // 5 minuter: är dygnskontrollen dags?
@@ -232,6 +233,9 @@ public sealed class MonitorService : IDisposable
 
         while (_dailyAlerts.TryDequeue(out var da)) alerts.Add(da);
         if (tick % DailyEveryTicks == 12 && s.DailyCheck && !fullscreen && !_games.IsActive) StartDailyIfDue(now);
+
+        // Ljusslingan blinkar direkt, även mitt i ett helskärmsspel där aviseringar väntar.
+        if (s.NanoleafWarning && (_danger.ShouldBlink(now, sensors, s) | alerts.Any(a => a.HardwareDanger))) _ = Task.Run(DangerLight.BlinkAsync);
 
         Dispatch(alerts, fullscreen, s.NotificationsEnabled);
     }

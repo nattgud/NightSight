@@ -29,7 +29,11 @@ public sealed record MonitorAlert(
     string Title,
     string Message,
     IReadOnlyList<string> Steps,
-    DateTimeOffset Time);
+    DateTimeOffset Time)
+{
+    /// <summary>Hårdvaran är i fara (ljusslingan blinkar).</summary>
+    public bool HardwareDanger { get; init; }
+}
 
 /// <summary>Processorbelastning per process, i procent av hela datorns kapacitet.</summary>
 public sealed record ProcessCpu(int Pid, string Name, double Percent);

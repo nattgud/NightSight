@@ -333,6 +333,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _laptopHighPerformance;
     [ObservableProperty] private bool _gameSessionReports;
     [ObservableProperty] private bool _dailyCheck;
+    [ObservableProperty] private bool _nanoleafWarning;
+    [ObservableProperty] private bool _nanoleafConnected;
+    [ObservableProperty] private string? _nanoleafStatus;
     [ObservableProperty] private int _languageIndex;
     [ObservableProperty] private bool _languageChanged;
     public IReadOnlyList<string> Languages { get; } = ["Svenska", "English"];
@@ -363,6 +366,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         LaptopHighPerformance = s.LaptopHighPerformanceOnAc;
         GameSessionReports = s.Monitor.GameSessionReports;
         DailyCheck = s.Monitor.DailyCheck;
+        NanoleafWarning = s.Monitor.NanoleafWarning;
+        NanoleafConnected = NightSight.Core.Monitoring.DangerLight.IsConnected;
         LanguageIndex = L.IsEnglish ? 1 : 0;
         LanguageChanged = false;
         CpuThreshold = s.Monitor.CpuThresholdPercent;
@@ -392,6 +397,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.LaptopHighPerformanceOnAc = LaptopHighPerformance;
             s.Monitor.GameSessionReports = GameSessionReports;
             s.Monitor.DailyCheck = DailyCheck;
+            s.Monitor.NanoleafWarning = NanoleafWarning;
             s.Monitor.CpuThresholdPercent = Math.Clamp(CpuThreshold, 5, 100);
             s.Monitor.CpuDurationMinutes = Math.Clamp(CpuMinutes, 1, 60);
             s.Monitor.RamHighGb = Math.Clamp(RamHighGb, 0.5, 256);
@@ -438,6 +444,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             Log.Warning(ex, "Språket kunde inte sparas");
         }
+    }
+
+    [RelayCommand]
+    private async Task TestNanoleaf()
+    {
+        NanoleafStatus = L.T("Blinkar…", "Flashing…");
+        NanoleafStatus = await Task.Run(NightSight.Core.Monitoring.DangerLight.BlinkAsync) switch
+        {
+            NightSight.Core.Monitoring.BlinkResult.Done => L.T("Klart. Blinkade slingan rött?", "Done. Did the strip flash red?"),
+            NightSight.Core.Monitoring.BlinkResult.Busy => L.T("Slingan blinkar redan.", "The strip is already flashing."),
+            _ => L.T("Slingan svarade inte. Dra ur USB-kontakten, sätt i den igen och försök på nytt.", "The strip did not respond. Unplug the USB connector, plug it back in and try again."),
+        };
     }
 
     [RelayCommand]

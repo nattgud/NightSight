@@ -75,6 +75,6 @@ public static class DailyCheck
         store.Save(state);
         Serilog.Log.Information("Daglig kontroll: {Problems} problem, {New} nya ({Ids})",
             remember.Count, notify.Count, string.Join(", ", remember.Keys));
-        return ToAlert(notify, now) is { } a ? [a] : [];
+        return ToAlert(notify, now) is { } a ? [a with { HardwareDanger = notify.Any(r => r.CheckId == "disk-health") }] : [];
     }
 }

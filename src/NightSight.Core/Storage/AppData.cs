@@ -24,6 +24,9 @@ public sealed class MonitorSettings
 
     /// <summary>En lätt kontroll en gång per dygn som aviserar om nya allvarliga problem.</summary>
     public bool DailyCheck { get; set; } = true;
+
+    /// <summary>Blinka rött med en inkopplad Nanoleaf-ljusslinga när hårdvaran är i fara.</summary>
+    public bool NanoleafWarning { get; set; } = true;
 }
 
 public sealed class AppSettings

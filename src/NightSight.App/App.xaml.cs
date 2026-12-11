@@ -277,6 +277,7 @@ public partial class App : Application
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             _updates?.Stop();
             _services?.Dispose();
+            Core.Monitoring.DangerLight.Stop();
             _tray?.Dispose();
             _window?.Close();
         }
