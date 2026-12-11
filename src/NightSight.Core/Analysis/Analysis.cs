@@ -71,6 +71,12 @@ public static class CheckCatalog
             new DiskErrorCheck(ctx),
             new DefenderThreatsCheck(ctx),
 
+            // Dolda hot (läser bara)
+            new MasqueradeCheck(ctx),
+            new SuspiciousAutostartCheck(ctx),
+            new NetworkRedirectCheck(ctx),
+            new UnsignedProgramsCheck(ctx),
+
             // Säkerhet
             new MemoryIntegrityCheck(ctx),
         };

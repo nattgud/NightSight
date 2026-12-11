@@ -21,6 +21,9 @@ public sealed class MonitorSettings
 
     /// <summary>Använd FPS-mätaren under spel (om den är godkänd).</summary>
     public bool FpsMeasurement { get; set; } = true;
+
+    /// <summary>En lätt kontroll en gång per dygn som aviserar om nya allvarliga problem.</summary>
+    public bool DailyCheck { get; set; } = true;
 }
 
 public sealed class AppSettings
@@ -52,6 +55,10 @@ public sealed class AppState
     public PendingUpdate? PendingUpdate { get; set; }
     public string? LastRunVersion { get; set; }
     public List<Monitoring.GameSessionReport> GameSessions { get; set; } = new();
+
+    /// <summary>Senaste dygnskontrollen, och vilka problem som redan aviserats (kontroll → när).</summary>
+    public DateTimeOffset? LastDailyCheck { get; set; }
+    public Dictionary<string, DateTimeOffset> NotifiedProblems { get; set; } = new();
 }
 
 public sealed class PcieObservation

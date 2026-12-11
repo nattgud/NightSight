@@ -26,7 +26,7 @@ public sealed class AppServices : IDisposable
         Ctx = WindowsSystem.Create();
         Checks = CheckCatalog.Create(Ctx, () => Stores.Settings.Load(), () => Stores.State.Load(), new ElevatedRunner());
         Changes = new ChangeManager(Stores.History, Checks);
-        Monitor = new MonitorHost(Ctx, Activity);
+        Monitor = new MonitorHost(Ctx, Activity, Checks);
         UpdateBackend = new VelopackBackend();
         Updates = new UpdateService(UpdateBackend, new GithubSignatureSource(), Stores.Settings, Stores.State);
     }
@@ -62,12 +62,14 @@ public sealed class MonitorHost : IDisposable
 {
     private readonly SystemContext _ctx;
     private readonly IUserActivity _activity;
+    private readonly IReadOnlyList<ICheck> _checks;
     private MonitorService? _service;
 
-    public MonitorHost(SystemContext ctx, IUserActivity activity)
+    public MonitorHost(SystemContext ctx, IUserActivity activity, IReadOnlyList<ICheck> checks)
     {
         _ctx = ctx;
         _activity = activity;
+        _checks = checks;
     }
 
     public MonitorService? Service => _service;
@@ -102,6 +104,7 @@ public sealed class MonitorHost : IDisposable
             _service.SampleAdded += s => SampleAdded?.Invoke(s);
             _service.AlertRaised += a => AlertRaised?.Invoke(a);
             _service.GameSessionEnded += r => GameSessionEnded?.Invoke(r);
+            _service.DailyCheckRunner = ct => DailyCheck.RunAsync(_checks, Stores.State, DateTimeOffset.Now, ct);
             _service.Start();
             StateChanged?.Invoke();
         }

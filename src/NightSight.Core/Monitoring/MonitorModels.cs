@@ -19,6 +19,7 @@ public enum AlertKind
     EventLog,
     GameSession,
     Security,
+    DailyCheck,
 }
 
 public sealed record MonitorAlert(

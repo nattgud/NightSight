@@ -192,7 +192,8 @@ public partial class App : Application
                 return;
             }
             ShowWindow();
-            _vm?.Navigate("monitor");
+            if (alert.Kind == Core.Monitoring.AlertKind.DailyCheck) _vm?.OpenFreshFindings();
+            else _vm?.Navigate("monitor");
         });
     }
 

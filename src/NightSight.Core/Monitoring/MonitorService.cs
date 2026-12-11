@@ -38,6 +38,12 @@ public sealed class MonitorService : IDisposable
     private readonly GameSessionTracker _games;
     private ForegroundApp? _foreground;
     public const int MaxStoredSessions = 20;
+    private const int DailyEveryTicks = 30;     // 5 minuter: är dygnskontrollen dags?
+    private Task? _daily;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<MonitorAlert> _dailyAlerts = new();
+
+    /// <summary>Dygnskontrollen (sätts av appen, som har kontrollerna). Körs i bakgrunden, aldrig under spel.</summary>
+    public Func<CancellationToken, Task<IReadOnlyList<MonitorAlert>>>? DailyCheckRunner { get; set; }
 
     public MonitorService(SystemContext ctx, IMonitorProbe probe, ISensorReader sensors, IUserActivity activity,
         Func<AppSettings> settings, DataStore<AppState> state)
@@ -223,7 +229,30 @@ public sealed class MonitorService : IDisposable
             alerts.AddRange(CheckEventLog(now));
         }
 
+        while (_dailyAlerts.TryDequeue(out var da)) alerts.Add(da);
+        if (tick % DailyEveryTicks == 12 && s.DailyCheck && !fullscreen && !_games.IsActive) StartDailyIfDue(now);
+
         Dispatch(alerts, fullscreen, s.NotificationsEnabled);
+    }
+
+    private void StartDailyIfDue(DateTimeOffset now)
+    {
+        if (DailyCheckRunner is not { } runner || _daily is { IsCompleted: false } || _cts is not { } cts) return;
+        if (!DailyCheck.IsDue(_state.Load(), now)) return;
+        _daily = Task.Run(async () =>
+        {
+            try
+            {
+                foreach (var a in await runner(cts.Token).ConfigureAwait(false)) _dailyAlerts.Enqueue(a);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Dygnskontrollen misslyckades");
+            }
+        });
     }
 
     private readonly record struct GameExtra(GameProcessStats? Stats, double? Cores, long? PrivateBytes, double? Gpu, double? Vram, FrameWindow? Frames);

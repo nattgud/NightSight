@@ -59,6 +59,13 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _currentKey = "overview";
 
     [RelayCommand]
+    /// <summary>Från dygnskontrollens avisering: visa fynden, och kör analysen om den inte är färsk.</summary>
+    public void OpenFreshFindings()
+    {
+        Navigate("findings");
+        if (!Analysis.IsRunning && (Analysis.LastRun is not { } last || DateTime.Now - last > TimeSpan.FromMinutes(30))) _ = Analysis.RunAsync();
+    }
+
     public void Navigate(string key)
     {
         if (!_pages.TryGetValue(key, out var page)) return;

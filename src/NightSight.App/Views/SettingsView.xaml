@@ -49,6 +49,7 @@
                             <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding MonitorEnabled}" Content="{c:T Sv='Övervakning i bakgrunden', En='Background monitoring'}" />
                             <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding Notifications}" Content="{c:T Sv='Visa aviseringar', En='Show notifications'}" />
                             <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding GameSessionReports}" Content="{c:T Sv='Analysera belastningen när jag spelar', En='Analyze the load while I play'}" />
+                            <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,14" IsChecked="{Binding DailyCheck}" Content="{c:T Sv='Daglig kontroll – avisera om nya allvarliga problem och dolda hot', En='Daily check – notify about new serious problems and hidden threats'}" />
                             <CheckBox Style="{StaticResource Switch}" Margin="0,0,0,4" IsChecked="{Binding EventLogAlerts}" Content="{c:T Sv='Varna för allvarliga fel i händelseloggen', En='Warn about serious errors in the event log'}" />
                             <StackPanel Visibility="{Binding IsLaptop, Converter={StaticResource Visible}}" Margin="0,10,0,0">
                                 <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding LaptopHighPerformance}" Content="{c:T Sv='Tillåt Hög prestanda när laddaren sitter i', En='Allow High performance when the charger is connected'}" />

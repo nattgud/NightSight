@@ -198,6 +198,7 @@ public static class WindowsSystem
             Network = new NetworkApi(wmi),
             Gpu = new NvmlGpuApi(),
             Clock = new SystemClock(),
+            Inspector = new ProcessInspector(),
         };
     }
 }

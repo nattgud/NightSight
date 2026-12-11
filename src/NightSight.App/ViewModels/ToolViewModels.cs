@@ -312,6 +312,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _eventLogAlerts;
     [ObservableProperty] private bool _laptopHighPerformance;
     [ObservableProperty] private bool _gameSessionReports;
+    [ObservableProperty] private bool _dailyCheck;
     [ObservableProperty] private int _languageIndex;
     [ObservableProperty] private bool _languageChanged;
     public IReadOnlyList<string> Languages { get; } = ["Svenska", "English"];
@@ -341,6 +342,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         EventLogAlerts = s.Monitor.EventLogAlerts;
         LaptopHighPerformance = s.LaptopHighPerformanceOnAc;
         GameSessionReports = s.Monitor.GameSessionReports;
+        DailyCheck = s.Monitor.DailyCheck;
         LanguageIndex = L.IsEnglish ? 1 : 0;
         LanguageChanged = false;
         CpuThreshold = s.Monitor.CpuThresholdPercent;
@@ -369,6 +371,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.Monitor.EventLogAlerts = EventLogAlerts;
             s.LaptopHighPerformanceOnAc = LaptopHighPerformance;
             s.Monitor.GameSessionReports = GameSessionReports;
+            s.Monitor.DailyCheck = DailyCheck;
             s.Monitor.CpuThresholdPercent = Math.Clamp(CpuThreshold, 5, 100);
             s.Monitor.CpuDurationMinutes = Math.Clamp(CpuMinutes, 1, 60);
             s.Monitor.RamHighGb = Math.Clamp(RamHighGb, 0.5, 256);

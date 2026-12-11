@@ -181,6 +181,9 @@ public static class ShortcutCatalog
         "power-plan" => [T("powercfg")],
         "temp-files" => [T("storage")],
         "defender-threats" => [T("threats"), T("security")],
+        "threat-masquerade" or "threat-unsigned" => [T("threats"), T("taskmgr")],
+        "threat-autostart" => [T("threats"), T("startup")],
+        "threat-redirect" => [new(L.T("Proxyinställningar", "Proxy settings"), "ms-settings:network-proxy"), T("threats")],
         "gpu-overclock" => [Page("monitor", "Klockfrekvenser i Övervakning", "Clock speeds in Monitoring")],
         _ => [],
     };

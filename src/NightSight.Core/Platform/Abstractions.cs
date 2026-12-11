@@ -132,6 +132,27 @@ public interface IProcessApi
     IReadOnlyList<ProcInfo> GetProcesses();
 }
 
+/// <summary>En körande process med förälder och starttid (för kontrollen av förklädda program).</summary>
+public sealed record ProcDetail(int Pid, int ParentPid, string Name, string? Path, DateTime? Started);
+
+public enum SignatureState { Unknown, Signed, Unsigned, Invalid }
+
+/// <summary>Läser processer och kontrollerar digitala signaturer. Läser bara – ändrar aldrig något.</summary>
+public interface IProcessInspector
+{
+    IReadOnlyList<ProcDetail> Snapshot();
+
+    /// <summary>Inbäddad Authenticode-signatur. Filer som bara är katalogsignerade (Windows egna) räknas som Unsigned.</summary>
+    SignatureState Signature(string path);
+}
+
+public sealed class NullProcessInspector : IProcessInspector
+{
+    public static readonly NullProcessInspector Instance = new();
+    public IReadOnlyList<ProcDetail> Snapshot() => Array.Empty<ProcDetail>();
+    public SignatureState Signature(string path) => SignatureState.Unknown;
+}
+
 public sealed record DriveData(string Name, long TotalBytes, long FreeBytes, bool IsSystemDrive);
 
 public interface IDriveApi
@@ -236,6 +257,7 @@ public sealed class SystemContext
     public required INetworkApi Network { get; init; }
     public required IGpuApi Gpu { get; init; }
     public required IClock Clock { get; init; }
+    public IProcessInspector Inspector { get; init; } = NullProcessInspector.Instance;
 
     private MachineInfo? _machine;
 

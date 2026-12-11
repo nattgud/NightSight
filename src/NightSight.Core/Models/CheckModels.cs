@@ -28,10 +28,11 @@ public static class Categories
     public static string Security => L.T("Säkerhet kontra prestanda", "Security vs. performance");
     public static string Settings => L.T("Windows-inställningar", "Windows settings");
     public static string EventLog => L.T("Händelseloggen", "Event log");
+    public static string Threats => L.T("Dolda hot", "Hidden threats");
 
     public static string[] Order =>
     [
-        Settings, HardwareBios, Laptop, Storage, DriversSystem, Background, Network, EventLog, Security,
+        Settings, HardwareBios, Laptop, Storage, DriversSystem, Background, Network, EventLog, Threats, Security,
     ];
 }
 
