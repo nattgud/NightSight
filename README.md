@@ -1,107 +1,106 @@
 # NightSight
 
-**NightSight går igenom din speldator som en IT-tekniker skulle göra – och förklarar på vanlig svenska vad som är fel och exakt hur du fixar det.**
+**NightSight checks your gaming PC the way an IT technician would, and explains in plain language what is wrong and exactly how to fix it.**
 
-Programmet är gjort för dig som spelar men inte vill gräva i inställningar och loggar. Det hittar det som gör datorn långsam, ostabil eller osäker, fixar det som går att fixa utan risk, och ger tydliga råd om resten – med knappar som öppnar rätt ställe direkt.
+## Download
 
-[English below](#english)
-
----
-
-## Vad NightSight gör
-
-### Analys
-Ett klick går igenom drygt 40 saker och sorterar dem i *Problem*, *Kan förbättras* och *OK*:
-
-- **Prestanda** – energischema, spelläge, skärmens uppdateringsfrekvens, VRR/G-Sync/FreeSync, om skärmen sitter i rätt uttag, Resizable BAR, PCIe-länk, minnets hastighet och kanaler, program som startar med Windows.
-- **Stabilitet** – blåskärmar, krascher i grafikdrivrutinen, hårdvarufel (WHEA) och diskfel från Windows loggar, översatt till vad de faktiskt betyder.
-- **Drivrutiner** – grafikdrivrutinens och chipsetets ålder, väntande omstarter.
-- **Lagring** – diskarnas hälsa, SSD-slitage, ledigt utrymme, spel som ligger på långsam hårddisk, filer som kan rensas.
-- **Säkerhet** – Microsoft Defender, hot som hittats de senaste 30 dagarna, minnesintegritet.
-- **Nätverk** – trådat eller trådlöst, Wi-Fi-signal, länkhastighet, ping och bufferbloat (fördröjning när linan är belastad).
-- **Är datorn öppen utåt?** – kvarglömda fjärrstyrningsprogram, okänd DNS, dålig Wi-Fi-kryptering, misstänkta anslutningar och portar som öppnats i routern.
-
-Varje råd säger exakt var du ska titta och har knappar som öppnar rätt verktyg, inställningssida eller program.
-
-### Automatiska fixar – bara sådant som är riskfritt och kan ångras
-| Fix | Vad som ändras | Ångra |
+| System | Install (recommended) | Without installing |
 |---|---|---|
-| Spelläge | Slår på Windows spelläge | Ett klick i Historik |
-| Energischema | Väljer ett schema med bättre prestanda (på bärbara bara när laddaren sitter i) | Ett klick, och återställs automatiskt när laddaren dras ur |
-| Uppdateringsfrekvens | Sätter skärmen till den högsta frekvens den själv anger | Ett klick |
-| Tillfälliga filer | Flyttar gamla, olåsta temp-filer till karantän | Ett klick inom 7 dagar, sedan raderas de |
-| Chromes AI-modell | Stänger av den lokala modellen (flera GB) med Googles egen inställning, om du inte vill behålla den | Ett klick |
+| **Windows 11** (64-bit) | [**⬇ Download installer**](https://github.com/nattgud/NightSight/releases/latest/download/NightSight-win-Setup.exe) | [Portable ZIP](https://github.com/nattgud/NightSight/releases/latest/download/NightSight-win-Portable.zip) |
+| **Windows 10** (64-bit) | [**⬇ Download installer**](https://github.com/nattgud/NightSight/releases/latest/download/NightSight-win-Setup.exe) | [Portable ZIP](https://github.com/nattgud/NightSight/releases/latest/download/NightSight-win-Portable.zip) |
+| macOS, Linux | Not available | Not available |
 
-Allt annat – BIOS, drivrutiner, överklockning, hårdvara – blir **råd**, aldrig ändringar. Om det inte är säkert att en ändring är riskfri gör NightSight den inte.
+The links always give you the latest version. Windows 10 and 11 use the same file.
 
-### Övervakning i bakgrunden
-NightSight kan ligga i aktivitetsfältet och säga till när något händer:
+- **Installer:** run the downloaded file. No administrator rights and nothing else to install.
+- **Portable:** unzip it anywhere and run `NightSight.exe`.
 
-- program som drar mycket processor eller minne utan att du använder dem, eller läcker minne
-- grafikkortet jobbar fast datorn är i vila (t.ex. dold kryptobrytning)
-- höga temperaturer
-- program som skriver så mycket att en SSD slits i förtid
-- nya blåskärmar, drivrutinskrascher och hårdvarufel
-- **Microsoft Defender har hittat ett hot** – klicka på notisen för att öppna skyddshistoriken
+> Windows SmartScreen may warn the first time that the app is unrecognized. Choose **More info → Run anyway**.
 
-Är en Nanoleaf PC Screen Mirror Lightstrip inkopplad blinkar den rött när processorn eller grafikkortet är för varmt eller en disk håller på att gå sönder.
-
-Övervakningen är byggd för att vara snål: den läser bara några få mätvärden med jämna mellanrum och larmar bara när något pågått en stund.
-
-### Spelsessioner
-När du spelat en stund i helskärm får du en kort rapport: **kämpar datorn, eller finns det marginal?** Rapporten säger om grafikkortet eller processorn är flaskhalsen och om du kan höja eller bör sänka inställningarna i spelet.
-
-### Klarar datorn spelet?
-De mest spelade nya Windows-spelen – oavsett vilken butik de säljs i – visas på startsidan och i menyn **Spel**, jämförda med din dator. Du kan också söka efter andra spel. Omdömet är en uppskattning utifrån de officiella kraven på Steam och PCGamingWiki – går det inte att avgöra säkert står det så.
-
-### Hårdvara
-Modell och detaljer för dator, processor, moderkort och BIOS, varje minnesmodul, grafikkort, skärmar, diskar, nätverk, ljud och batteri. Fläktar, klockfrekvenser, effekt och överklockning visas live – men bara när sidan är öppen.
-
-### Verktyg
-Genvägar till ett 25-tal bra verktyg som redan finns i Windows, med en rad om vad varje verktyg är bra för. Har du tillverkarprogram installerade – t.ex. NVIDIA App, Armoury Crate, MSI Center eller Lenovo Vantage – visas de också, och dyker upp som knappar under de råd där de hör hemma. Program du inte har syns inte.
-
-### Svenska eller engelska
-Välj språk under Inställningar.
+NightSight is available in English and Swedish. Older versions are under [Releases](https://github.com/nattgud/NightSight/releases).
 
 ---
 
-## Installera
+## What NightSight does
 
-1. Gå till [Releases](https://github.com/nattgud/NightSight/releases/latest).
-2. Ladda ner `NightSight-win-Setup.exe` och kör den. Ingen administratörsbehörighet behövs för installationen.
+NightSight is made for people who play games but don't want to dig through settings and logs. It finds what makes the PC slow, unstable or insecure, fixes what can be fixed without risk, and gives clear advice on the rest, with buttons that open the right place directly.
 
-**Vill du inte installera?** Ladda ner `NightSight-win-Portable.zip` i stället, packa upp den var du vill och kör `NightSight.exe`. Den portabla versionen uppdaterar sig själv på samma sätt. Inställningar och historik sparas ändå i `%APPDATA%\NightSight`.
+### Analysis
+One click checks around 40 things and sorts them into *Problem*, *Can be improved* and *OK*:
 
-> Första gången kan Windows SmartScreen varna för att programmet är okänt. Välj **Mer information → Kör ändå**.
+- **Performance** – power plan, Game Mode, display refresh rate, VRR/G-Sync/FreeSync, whether the display is plugged into the right port, Resizable BAR, PCIe link, memory speed and channels, programs that start with Windows.
+- **Stability** – blue screens, graphics driver crashes, hardware errors (WHEA) and disk errors from the Windows logs, translated into what they actually mean.
+- **Drivers** – age of the graphics driver and chipset, pending restarts.
+- **Storage** – drive health, SSD wear, free space, games on a slow hard drive, files that can be cleaned up.
+- **Security** – Microsoft Defender, threats found in the last 30 days, memory integrity.
+- **Network** – wired or wireless, Wi-Fi signal, link speed, ping and bufferbloat (delay when the connection is under load).
+- **Is the PC exposed?** – forgotten remote control programs, unknown DNS, weak Wi-Fi encryption, suspicious connections and ports opened in the router.
 
-**Krav:** Windows 10 eller 11, 64-bitars. Allt programmet behöver följer med.
+### Automatic fixes: only what is risk-free and can be undone
+| Fix | What changes | Undo |
+|---|---|---|
+| Game Mode | Turns on Windows Game Mode | One click |
+| Power plan | Selects a plan with better performance (on laptops only while plugged in) | One click, and restored automatically when the charger is unplugged |
+| Refresh rate | Sets the display to the highest rate it reports | One click |
+| Temporary files | Moves old, unlocked temp files to quarantine | One click within 7 days, then they are deleted |
+| Chrome's AI model | Turns off the local model (several GB) using Google's own setting, if you don't want to keep it | One click |
 
-### Uppdateringar
-NightSight letar efter nya versioner på GitHub och frågar innan något installeras. Varje uppdatering är signerad, och en uppdatering vars signatur inte stämmer installeras aldrig. Om en ny version inte går att starta återställs den förra automatiskt.
+Everything else (BIOS, drivers, overclocking, hardware) is **advice**, never a change. If it isn't certain that a change is risk-free, NightSight doesn't make it.
+
+### Background monitoring
+NightSight can sit in the system tray and tell you when something happens:
+
+- programs using a lot of CPU or memory while you aren't using them, or leaking memory
+- the graphics card working while the PC is idle (for example hidden crypto mining)
+- high temperatures
+- programs writing so much that an SSD wears out early
+- new blue screens, driver crashes and hardware errors
+- **Microsoft Defender has found a threat** – click the notification to open the protection history
+
+If a Nanoleaf PC Screen Mirror Lightstrip is connected, it flashes red when the CPU or graphics card is too hot or a drive is failing.
+
+Monitoring is built to be light: it reads only a few values at intervals and alerts only when something has been going on for a while.
+
+### Game sessions
+After you have played in full screen for a while you get a short report: **is the PC struggling, or is there headroom?** It says whether the graphics card or the CPU is the bottleneck, and whether you can raise or should lower the in-game settings.
+
+### Can the PC run the game?
+The most played new Windows games, whichever store sells them, are shown on the start page and under **Games**, compared with your PC. You can also search for other games. The verdict is an estimate based on the official requirements on Steam and PCGamingWiki. If it can't be determined, NightSight says so.
+
+### Hardware
+Model and details for the PC, CPU, motherboard and BIOS, each memory module, graphics card, displays, drives, network, audio and battery. Fans, clock speeds, power and overclocking are shown live, but only while the page is open.
+
+### Tools
+Shortcuts to about 25 useful tools already in Windows, with a line on what each is good for. Installed manufacturer apps such as NVIDIA App, Armoury Crate, MSI Center or Lenovo Vantage are shown too, and appear as buttons under the advice they belong to. Apps you don't have are not shown.
 
 ---
 
-## Integritet och säkerhet
+## Updates
+NightSight looks for new versions on GitHub and asks before installing anything. The portable version updates itself the same way. Every update is signed, and an update whose signature doesn't match is never installed. If a new version fails to start, the previous one is restored automatically.
 
-- **Ingen telemetri.** NightSight skickar inga uppgifter om dig eller din dator någonstans.
-- **Nätverk används bara till:** att leta efter uppdateringar på GitHub, att hämta spellistan, spelbilder och sökträffar från Wikipedia, Steam och PCGamingWiki (inget om datorn skickas), och till nätverkstesterna när du kör en analys (ping till Cloudflares 1.1.1.1, och en kort nedladdning och uppladdning mot Cloudflare för att mäta bufferbloat). Testerna skickar inga uppgifter om dig.
-- **Administratörsbehörighet** behövs bara för ett fåtal fixar. De körs av ett separat litet hjälpprogram som bara kan utföra en fast lista med åtgärder, och Windows frågar varje gång.
-- **Genvägar** kan bara öppna verktyg och program ur en fast lista – aldrig godtyckliga kommandon.
-- **NightSight avslutar aldrig andra program.** Det enda som stoppas är processer NightSight själv har startat.
+## Uninstall
+Go to **Settings → Apps → Installed apps → NightSight**. To remove the portable version, delete its folder.
 
-### Var data sparas
-| Plats | Innehåll |
+---
+
+## Privacy and security
+
+- **No telemetry.** NightSight doesn't send information about you or your PC anywhere.
+- **The network is only used for:** checking GitHub for updates, fetching the game list, game images and search results from Wikipedia, Steam and PCGamingWiki (nothing about the PC is sent), and the network tests when you run an analysis (ping to Cloudflare's 1.1.1.1, and a short download and upload against Cloudflare to measure bufferbloat).
+- **Administrator rights** are only needed for a few fixes. They are run by a small separate helper that can only perform a fixed list of actions, and Windows asks every time.
+- **Shortcuts** can only open tools and programs from a fixed list, never arbitrary commands.
+- **NightSight never closes other programs.** It only stops processes it has started itself.
+
+| Location | Contents |
 |---|---|
-| `%APPDATA%\NightSight` | Inställningar, historik över ändringar, loggar |
-| `%LOCALAPPDATA%\NightSightData` | Karantän för rensade filer, återställningskopia vid uppdatering |
-
-Avinstallera via **Inställningar → Appar → Installerade appar → NightSight**. Den portabla versionen tar du bort genom att radera mappen.
+| `%APPDATA%\NightSight` | Settings, change history, logs (also for the portable version) |
+| `%LOCALAPPDATA%\NightSightData` | Quarantine for cleaned files, recovery copy for updates |
 
 ---
 
-## Bygga själv
+## Build it yourself
 
-Kräver .NET 8 SDK.
+Requires the .NET 8 SDK.
 
 ```powershell
 dotnet build NightSight.slnx
@@ -109,32 +108,13 @@ dotnet test NightSight.slnx
 dotnet run --project src/NightSight.App
 ```
 
-| Projekt | Innehåll |
+| Project | Contents |
 |---|---|
-| `src/NightSight.Core` | Kontroller, fixar, övervakning, hårdvaruinventering |
-| `src/NightSight.App` | Gränssnittet (WPF) |
-| `src/NightSight.Elevated` | Hjälpprogrammet för åtgärder som kräver administratör |
-| `src/NightSight.Updater` | Uppdateringar, signaturkontroll och återställning |
-| `tools/` | Nyckelgenerering och signering för releaser |
-| `tests/` | Enhetstester |
+| `src/NightSight.Core` | Checks, fixes, monitoring, hardware inventory |
+| `src/NightSight.App` | The user interface (WPF) |
+| `src/NightSight.Elevated` | The helper for actions that need administrator rights |
+| `src/NightSight.Updater` | Updates, signature verification and rollback |
+| `tools/` | Key generation and signing for releases |
+| `tests/` | Unit tests |
 
-En release skapas genom att pusha en tagg (`v1.2.3`). GitHub Actions bygger, testar, paketerar, signerar och laddar upp. Den privata signeringsnyckeln finns bara som hemlighet i GitHub – aldrig i repot.
-
----
-
-<a id="english"></a>
-## English
-
-**NightSight checks your gaming PC the way an IT technician would, and explains in plain language what is wrong and exactly how to fix it.**
-
-- **Analysis** of close to 40 things: performance settings, stability (crashes, driver resets, hardware and disk errors), drivers, storage, security (Microsoft Defender) and network. Every piece of advice says exactly where to look and has buttons that open the right tool or program.
-- **Automatic fixes only when risk-free and undoable:** Game Mode, power plan, display refresh rate and temporary files (moved to quarantine for 7 days). Everything else is advice, never a change.
-- **Background monitoring** in the system tray: runaway programs, memory leaks, GPU busy while idle, high temperatures, crashes, and Microsoft Defender detections.
-- **Game sessions:** after playing, a short report on whether your PC is struggling or has headroom – and whether to raise or lower in-game settings.
-- **Hardware page** with models and details for every component, plus live fans, clocks, power and overclock info.
-- **Tools page** with shortcuts to useful built-in Windows tools and to installed maker apps (NVIDIA App, Armoury Crate, MSI Center, Lenovo Vantage and more).
-- **Swedish or English.**
-
-**Install:** download `NightSight-win-Setup.exe` from [Releases](https://github.com/nattgud/NightSight/releases/latest), or `NightSight-win-Portable.zip` if you prefer not to install (unzip anywhere and run `NightSight.exe`). Requires Windows 10 or 11, 64-bit. Updates are signed and verified, and roll back automatically if a new version fails to start.
-
-**Privacy:** no telemetry. The network is only used to check GitHub for updates and for the network tests during an analysis (ping and a short load test against Cloudflare).
+A release is created by pushing a tag (`v1.2.3`). GitHub Actions builds, tests, packages, signs and uploads it. The private signing key exists only as a secret in GitHub, never in the repository.
