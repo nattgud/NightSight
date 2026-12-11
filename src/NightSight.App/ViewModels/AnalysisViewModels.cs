@@ -209,10 +209,11 @@ public sealed partial class OverviewViewModel : ObservableObject
     private readonly AppServices _services;
     private readonly Action<string> _navigate;
 
-    public OverviewViewModel(AppServices services, AnalysisState analysis, Action<string> navigate)
+    public OverviewViewModel(AppServices services, AnalysisState analysis, GamesViewModel games, Action<string> navigate)
     {
         _services = services;
         _navigate = navigate;
+        Games = games;
         Analysis = analysis;
         analysis.Completed += Update;
         _ = LoadMachineAsync();
@@ -251,6 +252,19 @@ public sealed partial class OverviewViewModel : ObservableObject
     private void ApplyStatus()
     {
         foreach (var row in PcRows) row.Set(PcSummary.StatusFor(row.Key, Analysis.Results));
+    }
+
+    public GamesViewModel Games { get; }
+
+    [RelayCommand]
+    private void OpenGame()
+    {
+        if (Games.Featured is { } g)
+        {
+            Games.ShowNewCommand.Execute(null);
+            g.IsOpen = true;
+        }
+        _navigate("games");
     }
 
     [RelayCommand]

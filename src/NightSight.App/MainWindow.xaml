@@ -17,6 +17,7 @@
         <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MonitorViewModel}"><v:MonitorView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:NetworkViewModel}"><v:NetworkView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GamesViewModel}"><v:GamesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ToolsViewModel}"><v:ToolsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:HardwareViewModel}"><v:HardwareView /></DataTemplate>
@@ -80,6 +81,10 @@
                     <RadioButton Style="{StaticResource NavItem}" Tag="monitor" Checked="Nav_Checked"
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=monitor}">
                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Pulse24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Övervakning', En='Monitoring'}" /></StackPanel>
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource NavItem}" Tag="games" Checked="Nav_Checked"
+                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=games}">
+                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="XboxController24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Spel', En='Games'}" /></StackPanel>
                     </RadioButton>
                     <RadioButton Style="{StaticResource NavItem}" Tag="network" Checked="Nav_Checked"
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=network}">

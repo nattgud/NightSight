@@ -13,7 +13,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Services = services;
         Analysis = new AnalysisState(services);
-        Overview = new OverviewViewModel(services, Analysis, Navigate);
+        Games = new GamesViewModel(services);
+        Overview = new OverviewViewModel(services, Analysis, Games, Navigate);
         Findings = new FindingsViewModel(Analysis, GoFix);
         AutoFix = new AutoFixViewModel(services, Analysis);
         History = new HistoryViewModel(services, Analysis);
@@ -32,6 +33,7 @@ public sealed partial class MainViewModel : ObservableObject
             ["monitor"] = Monitor,
             ["network"] = Network,
             ["settings"] = Settings,
+            ["games"] = Games,
             ["tools"] = Tools,
             ["hardware"] = Hardware,
         };
@@ -42,6 +44,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public AppServices Services { get; }
     public AnalysisState Analysis { get; }
+    public GamesViewModel Games { get; }
     public OverviewViewModel Overview { get; }
     public FindingsViewModel Findings { get; }
     public AutoFixViewModel AutoFix { get; }

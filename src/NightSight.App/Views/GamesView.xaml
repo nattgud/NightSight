@@ -1,0 +1,99 @@
+<UserControl x:Class="NightSight.App.Views.GamesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:NightSight.App.Controls">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="1100">
+            <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// SPEL', En='// GAMES'}" />
+            <TextBlock Style="{StaticResource H1}" Margin="0,6,0,0" Text="{c:T Sv='Klarar datorn spelet?', En='Can the PC run the game?'}" />
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="680" HorizontalAlignment="Left"
+                       Text="{c:T Sv='Populära spel från de senaste månaderna, jämförda med din dator. Omdömet är en uppskattning utifrån spelets officiella krav. Klicka på ett spel för att se detaljerna.', En='Popular games from the last few months, compared with your PC. The verdict is an estimate based on the official requirements of the game. Click a game to see the details.'}" />
+
+            <Grid Margin="0,20,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Style="{StaticResource FieldBox}" MaxLength="80" TextAlignment="Left" Width="Auto" HorizontalAlignment="Stretch" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="{c:T Sv='Sök efter ett spel', En='Search for a game'}"
+                         ToolTip="{c:T Sv='Skriv namnet på ett spel', En='Type the name of a game'}"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+                <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Content="{c:T Sv='SÖK SPEL', En='SEARCH GAMES'}" Command="{Binding SearchCommand}" />
+                <Button Grid.Column="2" Style="{StaticResource GhostButton}" Margin="10,0,0,0" Content="{c:T Sv='Visa nya spel', En='Show new games'}" Command="{Binding ShowNewCommand}"
+                        Visibility="{Binding ShowsSearch, Converter={StaticResource Visible}}" />
+            </Grid>
+
+            <TextBlock Style="{StaticResource Muted}" Margin="0,18,0,0" Text="{Binding Message}" Visibility="{Binding Message, Converter={StaticResource Visible}}" />
+
+            <ItemsControl ItemsSource="{Binding Items}" Margin="0,18,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <c:ChamferBorder Style="{StaticResource Card}" Margin="0,0,0,10" Padding="14" Cut="10">
+                            <StackPanel>
+                                <Button Cursor="Hand" Command="{Binding ToggleCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="Transparent"><ContentPresenter /></Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Height="70" Background="{StaticResource LineBrush}"><Image Source="{Binding Image}" Stretch="UniformToFill" /></Border>
+                                        <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource H3}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                            <TextBlock Style="{StaticResource Mono}" Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" Text="{Binding Released}" />
+                                            <TextBlock Style="{StaticResource Muted}" Margin="0,3,0,0" Text="{Binding Summary}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Padding="8,3" VerticalAlignment="Center" Background="{Binding Status, Converter={StaticResource StatusSoftBrush}}">
+                                            <TextBlock Style="{StaticResource PillText}" Text="{Binding Verdict}" Foreground="{Binding Status, Converter={StaticResource StatusBrush}}" />
+                                        </Border>
+                                    </Grid>
+                                </Button>
+                                <StackPanel Margin="0,14,0,0" Visibility="{Binding IsOpen, Converter={StaticResource Visible}}">
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="120" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Eyebrow}" Text="{c:T Sv='DIN DATOR', En='YOUR PC'}" />
+                                        <TextBlock Grid.Column="2" Style="{StaticResource Eyebrow}" Text="{c:T Sv='MINIMUM', En='MINIMUM'}" />
+                                        <TextBlock Grid.Column="3" Style="{StaticResource Eyebrow}" Text="{c:T Sv='REKOMMENDERAT', En='RECOMMENDED'}" />
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,5">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="120" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Name}" />
+                                                    <TextBlock Grid.Column="1" Style="{StaticResource Body}" Margin="0,0,12,0" TextWrapping="Wrap" Text="{Binding Have}" />
+                                                    <TextBlock Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,12,0" TextWrapping="Wrap" Text="{Binding Min}" Foreground="{Binding MinStatus, Converter={StaticResource StatusBrush}}" />
+                                                    <TextBlock Grid.Column="3" Style="{StaticResource Body}" TextWrapping="Wrap" Text="{Binding Rec}" Foreground="{Binding RecStatus, Converter={StaticResource StatusBrush}}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="{c:T Sv='Grönt = din dator klarar det. Gult = den ligger under. Grått = går inte att avgöra säkert.', En='Green = your PC meets it. Yellow = it is below. Gray = cannot be determined with certainty.'}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button Style="{StaticResource ChipButton}" Margin="0,0,8,0" Content="{c:T Sv='Öppna på Steam', En='Open on Steam'}" Command="{Binding OpenSteamCommand}" Visibility="{Binding OnSteam, Converter={StaticResource Visible}}" />
+                                        <Button Style="{StaticResource ChipButton}" Content="{c:T Sv='Kraven på PCGamingWiki', En='Requirements on PCGamingWiki'}" Command="{Binding OpenWikiCommand}" Visibility="{Binding FromWiki, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </c:ChamferBorder>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="{c:T Sv='Källor: Steam och PCGamingWiki. Inget om din dator skickas dit.', En='Sources: Steam and PCGamingWiki. Nothing about your PC is sent there.'}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

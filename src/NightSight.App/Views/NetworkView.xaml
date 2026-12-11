@@ -7,7 +7,7 @@
             <TextBlock Style="{StaticResource Eyebrow}" Text="{c:T Sv='// NÄTVERKSTEST', En='// NETWORK TEST'}" />
             <TextBlock Style="{StaticResource H1}" Margin="0,6,0,0" Text="{c:T Sv='Hur mår uppkopplingen?', En='How is the connection doing?'}" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" MaxWidth="720" HorizontalAlignment="Left"
-                       Text="{c:T Sv='Testerna körs bara när du startar dem själv. Inga andra nätverksanrop görs, förutom NightSights egen kontroll av uppdateringar.', En='The tests only run when you start them yourself. No other network calls are made, apart from NightSight\'s own update check.'}" />
+                       Text="{c:T Sv='Testerna körs bara när du startar dem själv. I övrigt används nätet bara till att leta uppdateringar och hämta spellistan.', En='The tests only run when you start them yourself. Otherwise the network is only used to check for updates and get the games list.'}" />
 
             <c:ChamferBorder Style="{StaticResource Card}" Margin="0,22,0,0" Padding="26,22">
                 <StackPanel>

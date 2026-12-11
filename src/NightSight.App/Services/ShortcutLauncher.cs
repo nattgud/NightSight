@@ -43,7 +43,7 @@ public static class ShortcutLauncher
             }
             else
             {
-                psi = new ProcessStartInfo(target);
+                psi = new ProcessStartInfo(Shortcut.WebAddress(target) ?? target);
             }
             psi.UseShellExecute = true;
             Process.Start(psi);

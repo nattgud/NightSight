@@ -7,6 +7,7 @@ namespace NightSight.Core.Models;
 ///   ms-settings:&lt;sida&gt;   en sida i Windows Inställningar
 ///   windowsdefender:...  Windows-säkerhet
 ///   nightsight:&lt;kontroll&gt;  ett annat fynd i NightSight, nightsight:page:&lt;sida&gt; en sida i NightSight
+///   steam:&lt;nummer&gt;, pcgw:&lt;sida&gt;  ett spels sida på Steam eller PCGamingWiki
 ///   app:&lt;id&gt;             ett installerat tillverkarprogram ur <see cref="VendorApps"/>
 /// </summary>
 public sealed record Shortcut(string Label, string Target)
@@ -16,7 +17,18 @@ public sealed record Shortcut(string Label, string Target)
         || (target.StartsWith("ms-settings:", StringComparison.Ordinal) && target.Length > 12 && target[12..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
         || (target.StartsWith("windowsdefender:", StringComparison.Ordinal) && target.All(c => char.IsAsciiLetterOrDigit(c) || c is ':' or '/'))
         || (target.StartsWith("nightsight:", StringComparison.Ordinal) && target.All(c => char.IsAsciiLetterOrDigit(c) || c is ':' or '-'))
-        || (target.StartsWith("app:", StringComparison.Ordinal) && VendorApps.IsInstalled(target[4..]));
+        || (target.StartsWith("app:", StringComparison.Ordinal) && VendorApps.IsInstalled(target[4..]))
+        || WebAddress(target) is not null;
+
+    /// <summary>Ett spels sida på Steam eller PCGamingWiki. Adressen byggs alltid här, aldrig av hämtad text.</summary>
+    public static string? WebAddress(string target)
+    {
+        if (target.StartsWith("steam:", StringComparison.Ordinal) && target.Length is > 6 and < 16 && target[6..].All(char.IsAsciiDigit))
+            return "https://store.steampowered.com/app/" + target[6..] + "/";
+        if (target.StartsWith("pcgw:", StringComparison.Ordinal) && target.Length is > 5 and < 200 && !target.Any(char.IsControl))
+            return "https://www.pcgamingwiki.com/wiki/" + Uri.EscapeDataString(target[5..].Replace(' ', '_'));
+        return null;
+    }
 }
 
 /// <summary>Bra verktyg som redan finns i Windows. Bara de här kan startas från NightSight.</summary>
