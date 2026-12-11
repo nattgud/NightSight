@@ -41,10 +41,10 @@ NightSight kan ligga i aktivitetsfältet och säga till när något händer:
 - grafikkortet jobbar fast datorn är i vila (t.ex. dold kryptobrytning)
 - höga temperaturer
 - program som skriver så mycket att en SSD slits i förtid
-
-Är en Nanoleaf PC Screen Mirror Lightstrip inkopplad blinkar den rött när processorn eller grafikkortet är för varmt eller en disk håller på att gå sönder.
 - nya blåskärmar, drivrutinskrascher och hårdvarufel
 - **Microsoft Defender har hittat ett hot** – klicka på notisen för att öppna skyddshistoriken
+
+Är en Nanoleaf PC Screen Mirror Lightstrip inkopplad blinkar den rött när processorn eller grafikkortet är för varmt eller en disk håller på att gå sönder.
 
 Övervakningen är byggd för att vara snål: den läser bara några få mätvärden med jämna mellanrum och larmar bara när något pågått en stund.
 
