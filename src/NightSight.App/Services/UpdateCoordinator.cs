@@ -78,7 +78,7 @@ public sealed class UpdateCoordinator
             {
                 await Task.Delay(TimeSpan.FromMinutes(1), ct);
             }
-            _tray.Notify(L.T("Ny version av NightSight", "New version of NightSight"), L.T($"Version {update.Version} finns. Klicka här för att läsa mer.", $"Version {update.Version} is available. Click here to read more."), onClick: () => ShowDialog(update));
+            _tray.Notify(L.T("Ny version av NightSight", "New version of NightSight"), L.T($"Version {update.Version} finns. Klicka här för att läsa mer.", $"Version {update.Version} is available. Click here to read more."), "update", onClick: () => ShowDialog(update));
         }
         await Application.Current.Dispatcher.InvokeAsync(() => ShowDialog(update));
     }

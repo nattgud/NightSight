@@ -19,6 +19,7 @@ public static class AppPaths
     public static string LogsDir => Path.Combine(DataDir, "logs");
     public static string SettingsFile => Path.Combine(DataDir, "settings.json");
     public static string HistoryFile => Path.Combine(DataDir, "history.json");
+    public static string NotificationsFile => Path.Combine(DataDir, "notifications.json");
     public static string StateFile => Path.Combine(DataDir, "state.json");
     public static string AnalysisFile => Path.Combine(DataDir, "analysis.json");
     public static string UserQuarantineDir => Path.Combine(LocalDataDir, "quarantine");

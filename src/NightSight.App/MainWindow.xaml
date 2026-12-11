@@ -15,6 +15,7 @@
         <DataTemplate DataType="{x:Type vm:FindingsViewModel}"><v:FindingsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:AutoFixViewModel}"><v:AutoFixView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:HistoryViewModel}"><v:HistoryView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:NotificationsViewModel}"><v:NotificationsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MonitorViewModel}"><v:MonitorView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:NetworkViewModel}"><v:NetworkView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:GamesViewModel}"><v:GamesView /></DataTemplate>
@@ -81,6 +82,10 @@
                     <RadioButton Style="{StaticResource NavItem}" Tag="monitor" Checked="Nav_Checked"
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=monitor}">
                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Pulse24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Övervakning', En='Monitoring'}" /></StackPanel>
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource NavItem}" Tag="notifications" Checked="Nav_Checked"
+                                 IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=notifications}">
+                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Alert24" FontSize="18" /><TextBlock Margin="14,0,0,0" Text="{c:T Sv='Notiser', En='Notifications'}" /></StackPanel>
                     </RadioButton>
                     <RadioButton Style="{StaticResource NavItem}" Tag="games" Checked="Nav_Checked"
                                  IsChecked="{Binding CurrentKey, Mode=OneWay, Converter={StaticResource Equals}, ConverterParameter=games}">

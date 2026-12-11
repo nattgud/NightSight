@@ -47,6 +47,22 @@ public sealed class AppSettings
     public DateTimeOffset? RemindUpdateAfter { get; set; }
 }
 
+/// <summary>Notiser som visats, nyaste först. Target säger var mer information finns.</summary>
+public sealed class NotificationLog
+{
+    public const int Max = 200;
+    public List<NotificationEntry> Items { get; set; } = new();
+}
+
+public sealed class NotificationEntry
+{
+    public DateTimeOffset Time { get; set; }
+    public string Title { get; set; } = "";
+    public string Message { get; set; } = "";
+    public string Target { get; set; } = "";
+    public List<string> Steps { get; set; } = new();
+}
+
 public sealed class ChangeHistory
 {
     public List<ChangeRecord> Changes { get; set; } = new();
@@ -168,6 +184,7 @@ public static class Stores
     public static DataStore<AppSettings> Settings { get; private set; } = null!;
     public static DataStore<ChangeHistory> History { get; private set; } = null!;
     public static DataStore<AppState> State { get; private set; } = null!;
+    public static DataStore<NotificationLog> Notifications { get; private set; } = null!;
     public static DataStore<SavedAnalysis> Analysis { get; private set; } = null!;
 
     public static void Initialize()
@@ -177,6 +194,7 @@ public static class Stores
         History = new DataStore<ChangeHistory>(AppPaths.HistoryFile, HistoryVersion, HistoryMigrations);
         State = new DataStore<AppState>(AppPaths.StateFile, StateVersion, StateMigrations);
         Analysis = new DataStore<SavedAnalysis>(AppPaths.AnalysisFile, AnalysisVersion, StateMigrations);
+        Notifications = new DataStore<NotificationLog>(AppPaths.NotificationsFile, StateVersion, StateMigrations);
 
         // Kör migreringar direkt vid start genom att läsa in alla filer.
         Settings.Load();

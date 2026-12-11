@@ -1,4 +1,5 @@
 using NightSight.Core;
+using NightSight.Core.Storage;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
@@ -65,9 +66,29 @@ public sealed class TrayService : IDisposable
         _icon.ToolTipText = on ? L.T("NightSight – övervakning på", "NightSight – monitoring on") : "NightSight";
     }
 
-    /// <summary>Visar en avisering. <paramref name="onClick"/> körs om användaren klickar på den.</summary>
-    public void Notify(string title, string message, bool warning = false, Action? onClick = null)
+    /// <summary>En notis har sparats i historiken.</summary>
+    public static event Action? Logged;
+
+    /// <summary>
+    /// Visar en avisering och sparar den i historiken. <paramref name="target"/> säger var mer information finns
+    /// (en sida, "update", "findings" eller "url:" följt av en godkänd genväg). <paramref name="onClick"/> körs om
+    /// användaren klickar på aviseringen.
+    /// </summary>
+    public void Notify(string title, string message, string target, bool warning = false, Action? onClick = null, IEnumerable<string>? steps = null)
     {
+        try
+        {
+            Stores.Notifications.Update(n =>
+            {
+                n.Items.Insert(0, new NotificationEntry { Time = DateTimeOffset.Now, Title = title, Message = message, Target = target, Steps = steps?.ToList() ?? new() });
+                if (n.Items.Count > NotificationLog.Max) n.Items.RemoveRange(NotificationLog.Max, n.Items.Count - NotificationLog.Max);
+            });
+            Logged?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Log.Debug(ex, "Notisen kunde inte sparas");
+        }
         try
         {
             _onNotificationClick = onClick;

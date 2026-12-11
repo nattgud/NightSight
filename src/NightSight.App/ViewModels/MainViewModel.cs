@@ -23,6 +23,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings = new SettingsViewModel(services, checkUpdates);
         Tools = new ToolsViewModel();
         Hardware = new HardwareViewModel(services);
+        Notifications = new NotificationsViewModel(OpenNotification);
 
         _pages = new()
         {
@@ -36,8 +37,10 @@ public sealed partial class MainViewModel : ObservableObject
             ["games"] = Games,
             ["tools"] = Tools,
             ["hardware"] = Hardware,
+            ["notifications"] = Notifications,
         };
         ShortcutLauncher.InternalRequested += OpenInternal;
+        _checkUpdates = checkUpdates;
         _currentPage = Overview;
         services.Monitor.StateChanged += () => OnPropertyChanged(nameof(MonitorActive));
     }
@@ -54,6 +57,18 @@ public sealed partial class MainViewModel : ObservableObject
     public SettingsViewModel Settings { get; }
     public ToolsViewModel Tools { get; }
     public HardwareViewModel Hardware { get; }
+    public NotificationsViewModel Notifications { get; }
+
+    private readonly Func<bool, Task<string>> _checkUpdates;
+
+    /// <summary>Öppnar platsen där det finns mer om en notis.</summary>
+    private void OpenNotification(string target)
+    {
+        if (target.StartsWith("url:", StringComparison.Ordinal)) ShortcutLauncher.Open(target[4..]);
+        else if (target == "findings") OpenFreshFindings();
+        else if (target == "update") { Navigate("settings"); _ = _checkUpdates(true); }
+        else Navigate(_pages.ContainsKey(target) ? target : "monitor");
+    }
 
     public string VersionText => "v" + Services.Version;
     public bool MonitorActive => Services.Monitor.IsRunning;
@@ -77,6 +92,7 @@ public sealed partial class MainViewModel : ObservableObject
         Monitor.IsVisible = key == "monitor";
         if (key == "monitor") Monitor.Refresh();
         if (key == "history") History.Reload();
+        if (key == "notifications") Notifications.Reload();
         if (key == "settings") Settings.Load();
         if (key == "hardware") Hardware.Show(); else Hardware.Hide();
     }

@@ -43,6 +43,11 @@ public partial class AutoFixView : UserControl
     public AutoFixView() => InitializeComponent();
 }
 
+public partial class NotificationsView : UserControl
+{
+    public NotificationsView() => InitializeComponent();
+}
+
 public partial class HistoryView : UserControl
 {
     public HistoryView() => InitializeComponent();
