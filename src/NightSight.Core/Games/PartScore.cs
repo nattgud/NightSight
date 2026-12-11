@@ -156,8 +156,11 @@ public static partial class PartScore
         var scores = new List<double>();
         foreach (Match m in Family().Matches(text)) scores.Add(m.Groups[1].Value switch { "3" => 60, "5" => 75, "7" => 90, _ => 100 });
         foreach (Match m in Cores().Matches(text)) scores.Add(m.Groups[1].Value.ToLowerInvariant() switch { "dual" or "2" or "two" => 45, "quad" or "4" or "four" => 66, "6" or "six" or "hexa" => 84, "8" or "eight" or "octa" => 101, _ => 200 });
-        if (scores.Count == 0 && Clock().Match(text) is { Success: true } c && double.Parse(c.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture) <= 4) scores.Add(66);
-        return scores.Count > 0 ? [new Part("", scores.Max(), Vague: true)] : [];
+        // Värdena ovan gäller vid 4 GHz. Anges en lägre hastighet är kravet lägre; det högsta talet i texten räknas.
+        var clocks = Clock().Matches(text).Select(m => double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture)).Where(g => g is >= 1 and <= 6).ToList();
+        if (scores.Count == 0 && clocks.Count > 0) scores.Add(66);
+        var speed = clocks.Count > 0 ? Math.Clamp(clocks.Max() / 4, 0.6, 1.2) : 1;
+        return scores.Count > 0 ? [new Part("", scores.Max() * speed, Vague: true)] : [];
     }
 
     private static string Clean(string s) => Dash().Replace(Trademark().Replace(s, ""), "-");

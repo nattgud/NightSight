@@ -38,6 +38,21 @@ public class GameFitTests
     public void VagueRequirementsNeverGiveNoOrAGuess(string cpu, string gpu, string myCpu, string myGpu) =>
         Assert.Equal(Verdict.Unsure, GameFit.Judge(Game(cpu, gpu, 8), new PcSpec(myCpu, myGpu, 64, 500)).Verdict);
 
+    [Theory]
+    [InlineData("Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", Verdict.Great)]
+    [InlineData("Intel(R) Core(TM) i5-8400 CPU", Verdict.Great)]
+    [InlineData("AMD Ryzen 5 3600 6-Core Processor", Verdict.Great)]
+    [InlineData("Intel(R) Core(TM) i5-7500 CPU", Verdict.Playable)]
+    [InlineData("Intel(R) Core(TM) i3-3220 CPU", Verdict.Unsure)]
+    public void WeighsCoresAndClockSpeed(string cpu, Verdict expected) =>
+        Assert.Equal(expected, GameFit.Judge(Game("2.6GHz Quad core or similar", "GTX 1060", 8, "i5 3GHz or Ryzen 5 3GHz", "GTX 1070"), new PcSpec(cpu, "NVIDIA GeForce RTX 3080", 16, 500)).Verdict);
+
+    [Theory]
+    [InlineData("8-core 64-bit CPU with AVX2, 4 GHz or faster", "Intel(R) Core(TM) i5-9400F CPU")]
+    [InlineData("Six core 3,5 GHz", "Intel(R) Core(TM) i5-7500 CPU")]
+    public void HighVagueRequirementsAreNotAYes(string need, string cpu) =>
+        Assert.NotEqual(Fit.Yes, GameFit.Compare(PartScore.Cpus(cpu)[0], PartScore.CpuNeed(need)));
+
     [Fact]
     public void RayTracingOnlyRequirementIsNotAYesForOlderCards() =>
         Assert.NotEqual(Fit.Yes, GameFit.Compare(PartScore.Gpus("NVIDIA GeForce GTX 1080 Ti")[0], PartScore.Gpus("RTX 2060 / RX 6600")));
