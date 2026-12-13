@@ -228,7 +228,7 @@ public sealed class SensorReader : ISensorReader
             try
             {
                 if (NvmlGpuApi.nvmlDeviceGetCurrentClocksThrottleReasons(_nvDevice, out var r) == 0)
-                    thermal = (r & (0x20UL | 0x40UL)) != 0;
+                    thermal = NvmlGpuApi.SlowedByHeat(_nvDevice, r, (int?)temp);
             }
             catch (EntryPointNotFoundException)
             {

@@ -43,7 +43,7 @@ public sealed class NvmlGpuApi : IGpuApi
                         {
                             if (nvmlDeviceGetCurrentClocksThrottleReasons(d, out var reasons) == 0)
                             {
-                                thermal = (reasons & (0x20UL | 0x40UL)) != 0;
+                                thermal = SlowedByHeat(d, reasons, temp);
                             }
                         }
                         catch (EntryPointNotFoundException)
@@ -151,6 +151,39 @@ public sealed class NvmlGpuApi : IGpuApi
     internal struct NvmlBar1 { public ulong bar1Total; public ulong bar1Free; public ulong bar1Used; }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct NvmlMargin { public uint version; public int margin; }
+
+    /// <summary>Så nära kortets egen temperaturgräns räknas drivrutinens värmesignal som verklig.</summary>
+    private const int NearLimitC = 3;
+
+    /// <summary>
+    /// Bromsas kortet av värme? Drivrutinens signal (soft) kan vara aktiv även på ett svalt kort och räknas därför bara nära
+    /// kortets gräns. Det är strax innan hårdvarans nödbroms (hard) slår till, som alltid räknas.
+    /// </summary>
+    internal static bool SlowedByHeat(bool soft, bool hard, int? marginC, int? tempC) =>
+        hard || (soft && (marginC is { } m ? m <= NearLimitC : tempC >= 80));
+
+    internal static bool SlowedByHeat(IntPtr device, ulong reasons, int? tempC)
+    {
+        bool soft = (reasons & 0x20UL) != 0, hard = (reasons & 0x40UL) != 0;
+        return SlowedByHeat(soft, hard, soft && !hard ? MarginC(device) : null, tempC);
+    }
+
+    /// <summary>Grader kvar till kortets högsta arbetstemperatur, eller null om kortet inte anger någon.</summary>
+    internal static int? MarginC(IntPtr device)
+    {
+        try
+        {
+            var m = new NvmlMargin { version = 8 | (1u << 24) };
+            return nvmlDeviceGetMarginTemperature(device, ref m) == 0 ? m.margin : null;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return null; // äldre drivrutin
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct NvmlMemory { public ulong total; public ulong free; public ulong used; }
 
     private const string Dll = "nvml.dll";
@@ -169,6 +202,7 @@ public sealed class NvmlGpuApi : IGpuApi
     [DllImport(Dll)] internal static extern int nvmlDeviceGetBAR1MemoryInfo(IntPtr device, out NvmlBar1 bar1);
     [DllImport(Dll)] internal static extern int nvmlDeviceGetMemoryInfo(IntPtr device, out NvmlMemory mem);
     [DllImport(Dll)] internal static extern int nvmlDeviceGetCurrentClocksThrottleReasons(IntPtr device, out ulong reasons);
+    [DllImport(Dll)] internal static extern int nvmlDeviceGetMarginTemperature(IntPtr device, ref NvmlMargin margin);
     [DllImport(Dll)] internal static extern int nvmlDeviceGetClockInfo(IntPtr device, int type, out uint mhz);
     [DllImport(Dll)] internal static extern int nvmlDeviceGetMaxClockInfo(IntPtr device, int type, out uint mhz);
     [DllImport(Dll)] internal static extern int nvmlDeviceGetFanSpeed(IntPtr device, out uint percent);
