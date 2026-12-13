@@ -1,4 +1,5 @@
 using NightSight.Core;
+using NightSight.Core.Monitoring;
 using System.Windows;
 using Serilog;
 using NightSight.App.Dialogs;
@@ -78,7 +79,9 @@ public sealed class UpdateCoordinator
             {
                 await Task.Delay(TimeSpan.FromMinutes(1), ct);
             }
-            _tray.Notify(L.T("Ny version av NightSight", "New version of NightSight"), L.T($"Version {update.Version} finns. Klicka här för att läsa mer.", $"Version {update.Version} is available. Click here to read more."), "update", onClick: () => ShowDialog(update));
+            _tray.Notify(L.T("Ny version av NightSight", "New version of NightSight"), L.T($"Version {update.Version} finns. Klicka här för att läsa mer.", $"Version {update.Version} is available. Click here to read more."), "update", NotificationTypes.Updates, onClick: () => ShowDialog(update));
+            // Avstängda uppdateringsnotiser: ingen ruta heller. Versionen finns kvar bland notiserna.
+            if (!_services.Settings.Monitor.Shows(NotificationTypes.Updates)) return;
         }
         await Application.Current.Dispatcher.InvokeAsync(() => ShowDialog(update));
     }

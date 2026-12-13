@@ -237,7 +237,7 @@ public sealed class MonitorService : IDisposable
         // Ljusslingan blinkar direkt, även mitt i ett helskärmsspel där aviseringar väntar.
         if (s.NanoleafWarning && (_danger.ShouldBlink(now, sensors, s) | alerts.Any(a => a.HardwareDanger))) _ = Task.Run(DangerLight.BlinkAsync);
 
-        Dispatch(alerts, fullscreen, s.NotificationsEnabled);
+        Dispatch(alerts, fullscreen);
     }
 
     private void StartDailyIfDue(DateTimeOffset now)
@@ -307,7 +307,7 @@ public sealed class MonitorService : IDisposable
         }
     }
 
-    private void Dispatch(List<MonitorAlert> alerts, bool fullscreen, bool notify)
+    private void Dispatch(List<MonitorAlert> alerts, bool fullscreen)
     {
         lock (_gate)
         {
@@ -315,14 +315,10 @@ public sealed class MonitorService : IDisposable
             {
                 Log.Information("Avisering: {Title} – {Message}", a.Title, a.Message);
                 _recent.Insert(0, a);
-                if (notify) _deferred.Enqueue(a);
+                _deferred.Enqueue(a);
             }
             if (_recent.Count > MaxRecentAlerts) _recent.RemoveRange(MaxRecentAlerts, _recent.Count - MaxRecentAlerts);
-            if (fullscreen || !notify)
-            {
-                if (!notify) _deferred.Clear();
-                return;
-            }
+            if (fullscreen) return;
         }
         while (true)
         {

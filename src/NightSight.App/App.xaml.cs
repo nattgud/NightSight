@@ -52,7 +52,7 @@ public partial class App : Application
         _services.RecoverOnStartup();
         Log.Information("NightSight {Version} startar", _services.Version);
 
-        _tray = new TrayService();
+        _tray = new TrayService(() => _services.Settings.Monitor);
         _updates = new UpdateCoordinator(_services, _tray);
         // Tillverkarprogram läses i bakgrunden så att knapparna är klara när de behövs.
         _ = Task.Run(() => NightSight.Core.Models.VendorApps.Installed);
@@ -69,7 +69,7 @@ public partial class App : Application
         _tray.CheckUpdatesRequested += async () =>
         {
             var text = await _updates.CheckAndOfferAsync(true);
-            if (!text.StartsWith("Version", StringComparison.Ordinal)) _tray.Notify("NightSight", text, "settings");
+            if (!text.StartsWith("Version", StringComparison.Ordinal)) _tray.Notify("NightSight", text, "settings", null);
         };
         _tray.ExitRequested += ExitApp;
 
@@ -162,7 +162,7 @@ public partial class App : Application
                 RollbackGuard.MarkHealthy(current);
                 Stores.State.Update(s => s.PendingUpdate = null);
                 _vm!.Overview.Banner = L.T($"Uppdaterad till version {current}.", $"Updated to version {current}.");
-                _tray!.Notify("NightSight", L.T($"Uppdaterad till version {current}.", $"Updated to version {current}."), "settings");
+                _tray!.Notify("NightSight", L.T($"Uppdaterad till version {current}.", $"Updated to version {current}."), "settings", Core.Monitoring.NotificationTypes.Updates);
                 Log.Information("Uppdaterad från {From} till {To}", pending.FromVersion, current);
             }
             else if (DateTimeOffset.Now - pending.StartedAt > TimeSpan.FromMinutes(10))
@@ -184,7 +184,7 @@ public partial class App : Application
 
     private void OnAlert(Core.Monitoring.MonitorAlert alert)
     {
-        _tray?.Notify(alert.Title, alert.Message, AlertTarget(alert), warning: true, steps: alert.Steps, onClick: () =>
+        _tray?.Notify(alert.Title, alert.Message, AlertTarget(alert), Core.Monitoring.NotificationTypes.Of(alert.Kind), warning: true, steps: alert.Steps, onClick: () =>
         {
             if (alert.Kind == Core.Monitoring.AlertKind.Security)
             {
@@ -220,7 +220,7 @@ public partial class App : Application
                 await s.Changes.UndoAsync(active.Id);
                 Log.Information("Laddaren drogs ur – energischemat återställdes");
                 _ = Dispatcher.BeginInvoke(() => _tray?.Notify(L.T("Energischemat återställt", "Power plan restored"),
-                    L.T("Laddaren drogs ur, så NightSight gick tillbaka till ditt tidigare energischema för att spara batteri.", "The charger was unplugged, so NightSight went back to your previous power plan to save battery."), "history"));
+                    L.T("Laddaren drogs ur, så NightSight gick tillbaka till ditt tidigare energischema för att spara batteri.", "The charger was unplugged, so NightSight went back to your previous power plan to save battery."), "history", Core.Monitoring.NotificationTypes.Power));
             }
             catch (Exception ex)
             {

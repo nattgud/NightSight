@@ -310,6 +310,13 @@ public sealed partial class NetworkViewModel : ObservableObject
     }
 }
 
+public sealed partial class NotificationChoice(string type) : ObservableObject
+{
+    public string Type { get; } = type;
+    public string Name { get; } = NotificationTypes.Name(type);
+    [ObservableProperty] private bool _isOn = true;
+}
+
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly AppServices _services;
@@ -329,7 +336,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _startWithWindows;
     [ObservableProperty] private bool _monitorEnabled;
     [ObservableProperty] private bool _notifications;
-    [ObservableProperty] private bool _eventLogAlerts;
+    public IReadOnlyList<NotificationChoice> NotificationChoices { get; } = NotificationTypes.All.Select(t => new NotificationChoice(t)).ToList();
     [ObservableProperty] private bool _laptopHighPerformance;
     [ObservableProperty] private bool _gameSessionReports;
     [ObservableProperty] private bool _dailyCheck;
@@ -362,7 +369,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         StartWithWindows = Autostart.IsEnabled();
         MonitorEnabled = s.Monitor.Enabled;
         Notifications = s.Monitor.NotificationsEnabled;
-        EventLogAlerts = s.Monitor.EventLogAlerts;
+        // Det tidigare valet för händelseloggen gällde både krascher och Defender.
+        foreach (var c in NotificationChoices)
+            c.IsOn = !s.Monitor.MutedNotifications.Contains(c.Type) && (s.Monitor.EventLogAlerts || c.Type is not (NotificationTypes.Errors or NotificationTypes.Security));
         LaptopHighPerformance = s.LaptopHighPerformanceOnAc;
         GameSessionReports = s.Monitor.GameSessionReports;
         DailyCheck = s.Monitor.DailyCheck;
@@ -393,7 +402,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             var s = _services.Settings;
             s.Monitor.Enabled = MonitorEnabled;
             s.Monitor.NotificationsEnabled = Notifications;
-            s.Monitor.EventLogAlerts = EventLogAlerts;
+            s.Monitor.MutedNotifications = NotificationChoices.Where(c => !c.IsOn).Select(c => c.Type).ToList();
+            s.Monitor.EventLogAlerts = true;
             s.LaptopHighPerformanceOnAc = LaptopHighPerformance;
             s.Monitor.GameSessionReports = GameSessionReports;
             s.Monitor.DailyCheck = DailyCheck;

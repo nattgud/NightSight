@@ -1,5 +1,6 @@
 using NightSight.Core;
 using NightSight.Core.Storage;
+using NightSight.Core.Monitoring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
@@ -15,6 +16,7 @@ public sealed class TrayService : IDisposable
     private readonly TaskbarIcon _icon;
     private readonly MenuItem _monitorItem;
     private Action? _onNotificationClick;
+    private readonly Func<MonitorSettings> _settings;
 
     public event Action? OpenRequested;
     public event Action? AnalyzeRequested;
@@ -22,8 +24,9 @@ public sealed class TrayService : IDisposable
     public event Action? CheckUpdatesRequested;
     public event Action? ExitRequested;
 
-    public TrayService()
+    public TrayService(Func<MonitorSettings> settings)
     {
+        _settings = settings;
         var menu = new ContextMenu();
         menu.Items.Add(Item(L.T("Öppna NightSight", "Open NightSight"), () => OpenRequested?.Invoke()));
         menu.Items.Add(Item(L.T("Analysera datorn", "Analyze the PC"), () => AnalyzeRequested?.Invoke()));
@@ -72,9 +75,10 @@ public sealed class TrayService : IDisposable
     /// <summary>
     /// Visar en avisering och sparar den i historiken. <paramref name="target"/> säger var mer information finns
     /// (en sida, "update", "findings" eller "url:" följt av en godkänd genväg). <paramref name="onClick"/> körs om
-    /// användaren klickar på aviseringen.
+    /// användaren klickar på aviseringen. Har användaren stängt av <paramref name="type"/> sparas den bara; null visas alltid
+    /// (svar på något användaren själv gjorde).
     /// </summary>
-    public void Notify(string title, string message, string target, bool warning = false, Action? onClick = null, IEnumerable<string>? steps = null)
+    public void Notify(string title, string message, string target, string? type, bool warning = false, Action? onClick = null, IEnumerable<string>? steps = null)
     {
         try
         {
@@ -89,6 +93,7 @@ public sealed class TrayService : IDisposable
         {
             Log.Debug(ex, "Notisen kunde inte sparas");
         }
+        if (type is not null && !_settings().Shows(type)) return;
         try
         {
             _onNotificationClick = onClick;

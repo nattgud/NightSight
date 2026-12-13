@@ -7,6 +7,9 @@ public sealed class MonitorSettings
 {
     public bool Enabled { get; set; } = true;
     public bool NotificationsEnabled { get; set; } = true;
+
+    /// <summary>Typer av notiser som är avstängda (se NotificationTypes).</summary>
+    public List<string> MutedNotifications { get; set; } = new();
     public double CpuThresholdPercent { get; set; } = 25;
     public int CpuDurationMinutes { get; set; } = 2;
     public double RamHighGb { get; set; } = 4;
