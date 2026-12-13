@@ -50,7 +50,8 @@ public static class EventQueries
     private static bool SameThreat(EventEntry found, EventEntry handled)
     {
         if (DefenderThreatsCheck.ThreatName(found) is not { } name || DefenderThreatsCheck.ThreatName(handled) != name) return false;
-        return DefenderThreatsCheck.ThreatPath(found) is not { } path || handled.Message!.Contains(path, StringComparison.OrdinalIgnoreCase);
+        // Händelsen om återställning (1009) saknar ofta sökväg; då räcker det att hotet är detsamma.
+        return DefenderThreatsCheck.ThreatPath(found) is not { } path || DefenderThreatsCheck.ThreatPath(handled) is null || handled.Message!.Contains(path, StringComparison.OrdinalIgnoreCase);
     }
 
     public static string XPath(EventKind kind, TimeSpan window)

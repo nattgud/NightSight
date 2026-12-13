@@ -110,6 +110,7 @@ public class EventLogCheckTests : SwedishTest
         Assert.Equal(0, Unhandled((1116, -60, ThreatMessage), (1117, -59, ThreatMessage), (1009, -50, ThreatMessage)));       // återställt av användaren
         Assert.Equal(0, Unhandled((1116, -60, ThreatMessage), (1118, -59, ThreatMessage), (1009, -50, ThreatMessage)));
         Assert.Equal(0, Unhandled((1116, -60, ThreatMessage), (1118, -59, ThreatMessage), (1117, -58, ThreatMessage)));       // lyckades till slut
+        Assert.Equal(0, Unhandled((1116, -60, ThreatMessage), (1009, -50, ThreatMessage.Split(" Path:")[0])));                // återställt, utan sökväg i loggen
         Assert.Equal(0, Unhandled((1116, -1, ThreatMessage)));                                                                // Defender får tid på sig
         Assert.Equal(1, Unhandled((1116, -60, ThreatMessage)));
         Assert.Equal(1, Unhandled((1116, -60, ThreatMessage), (1118, -59, ThreatMessage)));                                   // åtgärden misslyckades
