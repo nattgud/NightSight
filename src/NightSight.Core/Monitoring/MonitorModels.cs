@@ -57,8 +57,16 @@ public sealed record SensorSnapshot(
     double? GpuLoadPercent,
     bool? GpuThermalThrottling,
     double? VramUsedMb = null,
-    double? VramTotalMb = null)
+    double? VramTotalMb = null,
+    double? CpuLimitC = null)
 {
+    /// <summary>
+    /// Över den här temperaturen varnar NightSight: strax under processorns egen gräns när den går att läsa,
+    /// annars (eller om användaren har valt ett eget värde) värdet i Inställningar.
+    /// </summary>
+    public double CpuWarnAboveC(NightSight.Core.Storage.MonitorSettings s) =>
+        CpuLimitC is { } limit && s.CpuTempWarningC == NightSight.Core.Storage.MonitorSettings.DefaultCpuTempWarningC ? limit - 4 : s.CpuTempWarningC;
+
     public static readonly SensorSnapshot Empty = new(null, null, null, null);
 }
 
@@ -106,6 +114,9 @@ public interface ISensorReader : IDisposable
     /// Tom lista om datorn inte rapporterar några fläktar.
     /// </summary>
     IReadOnlyList<NightSight.Core.Platform.FanReading> ReadFans() => Array.Empty<NightSight.Core.Platform.FanReading>();
+
+    /// <summary>Alla värden från den utökade hårdvaruläsningen. Null om den är avstängd eller inte svarar.</summary>
+    SensorReport? ReadExtended() => null;
 
     /// <summary>Klockfrekvenser per processor/grafikkort (MHz) från LibreHardwareMonitor, för icke-NVIDIA-kort.</summary>
     IReadOnlyList<(string Device, string Name, double Mhz)> ReadClocks() => Array.Empty<(string, string, double)>();

@@ -242,13 +242,15 @@ public sealed class MonitorEngine
             L.T("Kontrollera i fläktprogrammet (eller BIOS) att fläktarna inte är inställda på tyst läge.", "Check in the fan software (or BIOS) that the fans are not set to quiet mode."),
         };
 
-        if (_temp.Update("cpu", sensors.CpuTempC > s.CpuTempWarningC, now, TimeSpan.FromMinutes(2))
+        var cpuWarn = sensors.CpuWarnAboveC(s);
+        if (_temp.Update("cpu", sensors.CpuTempC > cpuWarn, now, TimeSpan.FromMinutes(2))
             && _throttle.ShouldAlert("temp:cpu", now, TempCooldown))
         {
             alerts.Add(new MonitorAlert("temp:cpu", AlertKind.CpuTemperature,
                 L.T("Processorn är mycket varm", "The processor is very hot"),
-                L.T($"Processorn har legat över {s.CpuTempWarningC} °C i mer än två minuter (senast {sensors.CpuTempC:0} °C). ", $"The processor has been above {s.CpuTempWarningC} °C for more than two minutes (latest {sensors.CpuTempC:0} °C). ") +
-                L.T("Då sänker den farten för att skydda sig, vilket ger sämre prestanda i spel. Vanliga orsaker är damm eller torkad kylpasta.", "Then it slows down to protect itself, which gives lower performance in games. Common causes are dust or dried-out thermal paste."),
+                L.T($"Processorn har legat över {cpuWarn:0} °C i mer än två minuter (senast {sensors.CpuTempC:0} °C). ", $"The processor has been above {cpuWarn:0} °C for more than two minutes (latest {sensors.CpuTempC:0} °C). ") +
+                (sensors.CpuLimitC is { } max ? L.T($"Vid {max:0} °C sänker den farten för att skydda sig", $"At {max:0} °C it slows down to protect itself") : L.T("Då kan den sänka farten för att skydda sig", "Then it may slow down to protect itself")) +
+                L.T(", vilket ger sämre prestanda i spel. Vanliga orsaker är damm eller torkad kylpasta.", ", which gives lower performance in games. Common causes are dust or dried-out thermal paste."),
                 steps, now));
         }
 

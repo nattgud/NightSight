@@ -22,7 +22,7 @@ internal sealed class DangerState
 
     public bool ShouldBlink(DateTimeOffset now, SensorSnapshot sensors, MonitorSettings s)
     {
-        var cpu = Held(ref _cpuSince, sensors.CpuTempC > s.CpuTempWarningC, now);
+        var cpu = Held(ref _cpuSince, sensors.CpuTempC > sensors.CpuWarnAboveC(s), now);
         var gpu = Held(ref _gpuSince, sensors.GpuTempC > s.GpuTempWarningC, now);
         if (!cpu && !gpu) return false;
         if (_last is { } last && now >= last && now - last < Repeat) return false;

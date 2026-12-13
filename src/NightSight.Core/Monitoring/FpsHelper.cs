@@ -145,7 +145,7 @@ public static class FpsHelper
         }
     }
 
-    private static int RunSchtasks(string args)
+    internal static int RunSchtasks(string args)
     {
         try
         {

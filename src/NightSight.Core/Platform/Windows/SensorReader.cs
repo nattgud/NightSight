@@ -62,6 +62,10 @@ public sealed class SensorReader : ISensorReader
         // NVML först: fungerar det behöver NVIDIA-kortet inte läsas en gång till via LHM.
         var nv = ReadNvml();
 
+        // Utökad läsning (om användaren har aktiverat den) kan läsa processorns riktiga temperatur.
+        var extended = SensorsHelper.Read(all: false);
+        cpuTemp = extended?.CpuTempC;
+
         lock (_gate)
         {
             if (_computer is not null && !_lhmFailed)
@@ -71,7 +75,7 @@ public sealed class SensorReader : ISensorReader
                     foreach (var hw in _computer.Hardware)
                     {
                         // Resurssnålt: hoppa över delar som inte ger något.
-                        if (hw.HardwareType == HardwareType.Cpu && _skipCpu) continue;
+                        if (hw.HardwareType == HardwareType.Cpu && (_skipCpu || cpuTemp is not null)) continue;
                         if (hw.HardwareType == HardwareType.Motherboard) continue;
                         if (hw.HardwareType == HardwareType.GpuNvidia && nv is { Temp: not null, Util: not null }) continue;
                         hw.Update();
@@ -114,8 +118,10 @@ public sealed class SensorReader : ISensorReader
             vramUsed = nv.Value.VramUsedMb;
             vramTotal = nv.Value.VramTotalMb;
         }
-        return new SensorSnapshot(Valid(cpuTemp), Valid(gpuTemp), gpuLoad, throttle, vramUsed, vramTotal);
+        return new SensorSnapshot(Valid(cpuTemp), Valid(gpuTemp), gpuLoad, throttle, vramUsed, vramTotal, extended?.CpuLimitC);
     }
+
+    public SensorReport? ReadExtended() => SensorsHelper.Read(all: true);
 
     public IReadOnlyList<FanReading> ReadFans()
     {

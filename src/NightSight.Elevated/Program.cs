@@ -15,6 +15,9 @@ namespace NightSight.Elevated;
 ///   restore-windows-temp &lt;guid&gt;  – flyttar tillbaka dem
 ///   install-fps          &lt;guid&gt;  – installerar FPS-mätaren i %ProgramFiles%\NightSight och dess schemalagda uppgift
 ///   remove-fps           &lt;guid&gt;  – tar bort dem
+///   install-sensors      &lt;guid&gt;  – installerar drivrutinen PawnIO och sensorläsaren
+///   remove-sensors       &lt;guid&gt;  – tar bort dem (drivrutinen bara om NightSight installerade den)
+///   remove-helpers       &lt;guid&gt;  – tar bort FPS-mätaren och sensorläsaren när NightSight avinstalleras
 ///   chrome-ai-off        &lt;guid&gt;  – stänger av Chromes lokala AI-modell via Googles egen policy
 ///   chrome-ai-restore    &lt;guid&gt;  – tar bort policyn igen, om det var NightSight som satte den
 /// </summary>
@@ -23,6 +26,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         AppLog.Configure("elevated");
+        string? failDir = null;
         try
         {
             if (args.Length is < 2 or > 3 || !Guid.TryParseExact(args[1], "D", out var opId))
@@ -35,6 +39,7 @@ internal static class Program
             var windowsTemp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
             var root = EnsureSecureQuarantineRoot();
             var opDir = Path.Combine(root, opId.ToString("D"));
+            failDir = opDir;
 
             switch (args[0])
             {
@@ -67,14 +72,34 @@ internal static class Program
                 }
                 case "install-fps":
                 {
-                    FpsInstaller.Install();
+                    HelperInstaller.Fps.Install();
                     WriteResult(opDir, new ElevatedResult { Success = true, Message = L.T("FPS-mätningen är aktiverad.", "FPS measurement is enabled.") });
                     return 0;
                 }
                 case "remove-fps":
                 {
-                    FpsInstaller.Remove();
+                    HelperInstaller.Fps.Remove();
                     WriteResult(opDir, new ElevatedResult { Success = true, Message = L.T("FPS-mätningen är avstängd.", "FPS measurement is turned off.") });
+                    return 0;
+                }
+                case "install-sensors":
+                {
+                    Directory.CreateDirectory(opDir);
+                    var restart = PawnIoInstaller.Install(opDir);
+                    HelperInstaller.Sensors.Install();
+                    WriteResult(opDir, new ElevatedResult
+                    {
+                        Success = true,
+                        Message = restart ? L.T("Klart. Starta om datorn för att sensorerna ska kunna läsas.", "Done. Restart the PC so that the sensors can be read.") : "",
+                    });
+                    return 0;
+                }
+                case "remove-sensors" or "remove-helpers":
+                {
+                    if (args[0] == "remove-helpers") HelperInstaller.Fps.Remove();
+                    HelperInstaller.Sensors.Remove();
+                    PawnIoInstaller.Remove();
+                    WriteResult(opDir, new ElevatedResult { Success = true });
                     return 0;
                 }
                 case "chrome-ai-off" or "chrome-ai-restore":
@@ -88,6 +113,12 @@ internal static class Program
                 default:
                     return 2;
             }
+        }
+        catch (HelperException ex)
+        {
+            Log.Error(ex, "Hjälpprocessen misslyckades");
+            if (failDir is not null) WriteResult(failDir, new ElevatedResult { Success = false, Message = ex.Message });
+            return 1;
         }
         catch (Exception ex)
         {

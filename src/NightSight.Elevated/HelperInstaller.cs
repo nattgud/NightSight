@@ -8,15 +8,24 @@ using NightSight.Core.Monitoring;
 namespace NightSight.Elevated;
 
 /// <summary>
-/// Installerar eller tar bort FPS-mätaren. Mätaren kopieras till %ProgramFiles%\NightSight (bara administratörer
+/// Installerar eller tar bort ett hjälpprogram (FPS-mätaren eller sensorläsaren). Det kopieras till %ProgramFiles%\NightSight (bara administratörer
 /// kan skriva där), så att den schemalagda uppgiften aldrig startar en fil som ett vanligt program kan byta ut.
 /// </summary>
-internal static class FpsInstaller
+internal sealed record HelperInstaller(string ExeName, string TaskName, string Description)
 {
-    public static void Install()
+    // Egenskaper (inte fält), så att språket hinner väljas först.
+    public static HelperInstaller Fps => new(FpsHelper.ExeName, FpsHelper.TaskName,
+        L.T("NightSight: mäter bilder per sekund i spel. Startas bara av NightSight.", "NightSight: measures frames per second in games. Only started by NightSight."));
+
+    public static HelperInstaller Sensors => new(SensorsHelper.ExeName, SensorsHelper.TaskName,
+        L.T("NightSight: läser datorns sensorer. Startas bara av NightSight.", "NightSight: reads the PC's sensors. Only started by NightSight."));
+
+    private string InstalledExe => Path.Combine(FpsHelper.InstallDir, ExeName);
+
+    public void Install()
     {
-        var source = Path.Combine(AppContext.BaseDirectory, FpsHelper.ExeName);
-        if (!File.Exists(source)) throw new FileNotFoundException(L.T("FPS-mätaren saknas", "The FPS meter is missing"), source);
+        var source = Path.Combine(AppContext.BaseDirectory, ExeName);
+        if (!File.Exists(source)) throw new FileNotFoundException(L.T("Hjälpprogrammet saknas", "The helper program is missing"), source);
 
         var dir = FpsHelper.InstallDir;
         if (Directory.Exists(dir) && (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
@@ -37,7 +46,7 @@ internal static class FpsInstaller
         info.SetAccessControl(sec);
 
         StopRunning();
-        var target = FpsHelper.InstalledExe;
+        var target = InstalledExe;
         var temp = target + ".new";
         File.Copy(source, temp, true);
         File.Move(temp, target, true);
@@ -49,7 +58,7 @@ internal static class FpsInstaller
         File.WriteAllText(xmlPath, TaskXml(sid, target), System.Text.Encoding.Unicode);
         try
         {
-            var code = Schtasks($"/create /tn \"{FpsHelper.TaskName}\" /xml \"{xmlPath}\" /f");
+            var code = Schtasks($"/create /tn \"{TaskName}\" /xml \"{xmlPath}\" /f");
             if (code != 0) throw new InvalidOperationException($"schtasks /create: {code}");
         }
         finally
@@ -58,13 +67,13 @@ internal static class FpsInstaller
         }
     }
 
-    public static void Remove()
+    public void Remove()
     {
-        Schtasks($"/delete /tn \"{FpsHelper.TaskName}\" /f");
+        Schtasks($"/delete /tn \"{TaskName}\" /f");
         StopRunning();
         try
         {
-            if (File.Exists(FpsHelper.InstalledExe)) File.Delete(FpsHelper.InstalledExe);
+            if (File.Exists(InstalledExe)) File.Delete(InstalledExe);
             if (Directory.Exists(FpsHelper.InstallDir) && !Directory.EnumerateFileSystemEntries(FpsHelper.InstallDir).Any())
             {
                 Directory.Delete(FpsHelper.InstallDir);
@@ -76,15 +85,15 @@ internal static class FpsInstaller
         }
     }
 
-    private static void StopRunning()
+    private void StopRunning()
     {
-        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(FpsHelper.ExeName)))
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ExeName)))
         {
             using (p)
             {
                 try
                 {
-                    if (string.Equals(p.MainModule?.FileName, FpsHelper.InstalledExe, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(p.MainModule?.FileName, InstalledExe, StringComparison.OrdinalIgnoreCase))
                     {
                         p.Kill();
                         p.WaitForExit(3000);
@@ -117,11 +126,11 @@ internal static class FpsInstaller
     /// Ingen utlösare: uppgiften startas bara av NightSight. Körs som den inloggade användaren med högsta behörighet,
     /// lägre prioritet, högst 6 timmar, och bara en instans åt gången.
     /// </summary>
-    private static string TaskXml(string sid, string exe) => $"""
+    private string TaskXml(string sid, string exe) => $"""
         <?xml version="1.0" encoding="UTF-16"?>
         <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
           <RegistrationInfo>
-            <Description>{L.T("NightSight: mäter bilder per sekund i spel. Startas bara av NightSight.", "NightSight: measures frames per second in games. Only started by NightSight.")}</Description>
+            <Description>{SecurityElement.Escape(Description)}</Description>
           </RegistrationInfo>
           <Principals>
             <Principal id="Author">

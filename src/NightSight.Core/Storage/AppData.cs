@@ -17,7 +17,8 @@ public sealed class MonitorSettings
     public double GpuIdleThresholdPercent { get; set; } = 20;
     public int GpuIdleDurationMinutes { get; set; } = 2;
     public int IdleMinutes { get; set; } = 5;
-    public int CpuTempWarningC { get; set; } = 95;
+    public const int DefaultCpuTempWarningC = 95;
+    public int CpuTempWarningC { get; set; } = DefaultCpuTempWarningC;
     public int GpuTempWarningC { get; set; } = 85;
     public bool EventLogAlerts { get; set; } = true;
     public bool GameSessionReports { get; set; } = true;

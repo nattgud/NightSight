@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Litet, fristående hjälpprogram (NativeAOT) som läser processorns och moderkortets sensorer via drivrutinen PawnIO.
+       Det körs med administratörsbehörighet via en schemalagd uppgift som användaren har godkänt en gång.
+       Versionen höjs när hjälpprogrammet eller LibreHardwareMonitorLib ändras – då behöver godkännandet göras om. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>NightSight.Sensors</AssemblyName>
+    <RootNamespace>NightSight.Sensors</RootNamespace>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <DebugType>none</DebugType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
+</Project>

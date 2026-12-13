@@ -41,6 +41,12 @@ jobs:
           if (-not (Test-Path fps/NightSight.Fps.exe)) { throw "NightSight.Fps.exe was not built" }
           Copy-Item fps/NightSight.Fps.exe publish/
 
+      - name: Publish sensor reader (NativeAOT)
+        run: |
+          dotnet publish src/NightSight.Sensors/NightSight.Sensors.csproj -c Release -r win-x64 -p:PublishAot=true -o sensors
+          if (-not (Test-Path sensors/NightSight.Sensors.exe)) { throw "NightSight.Sensors.exe was not built" }
+          Copy-Item sensors/NightSight.Sensors.exe publish/
+
       - name: Release notes from CHANGELOG.md
         shell: pwsh
         run: |

@@ -88,6 +88,7 @@ Go to **Settings → Apps → Installed apps → NightSight**. To remove the por
 - **No telemetry.** NightSight doesn't send information about you or your PC anywhere.
 - **The network is only used for:** checking GitHub for updates, fetching the game list, game images and search results from Wikipedia, Steam and PCGamingWiki (nothing about the PC is sent), and the network tests when you run an analysis (ping to Cloudflare's 1.1.1.1, and a short download and upload against Cloudflare to measure bufferbloat).
 - **Administrator rights** are only needed for a few fixes. They are run by a small separate helper that can only perform a fixed list of actions, and Windows asks every time.
+- **Extended hardware reading** is off until you enable it. It installs the open-source driver [PawnIO](https://pawnio.eu) from its official GitHub release, and NightSight checks that the file is exactly the approved version. It only reads values and never controls fans, voltages or clock speeds. The same card removes it, but a driver that was already on the PC is left alone.
 - **Shortcuts** can only open tools and programs from a fixed list, never arbitrary commands.
 - **NightSight never closes other programs.** It only stops processes it has started itself.
 
@@ -113,6 +114,7 @@ dotnet run --project src/NightSight.App
 | `src/NightSight.Core` | Checks, fixes, monitoring, hardware inventory |
 | `src/NightSight.App` | The user interface (WPF) |
 | `src/NightSight.Elevated` | The helper for actions that need administrator rights |
+| `src/NightSight.Sensors` | The optional sensor reader (processor temperature, voltages, motherboard fans) |
 | `src/NightSight.Updater` | Updates, signature verification and rollback |
 | `tools/` | Key generation and signing for releases |
 | `tests/` | Unit tests |

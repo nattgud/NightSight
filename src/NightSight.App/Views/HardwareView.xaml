@@ -29,6 +29,38 @@
             <ProgressBar Style="{StaticResource NeonProgress}" Margin="0,16,0,0" IsIndeterminate="True"
                          Visibility="{Binding Loading, Converter={StaticResource Visible}}" />
 
+            <c:ChamferBorder Style="{StaticResource InsetCard}" Padding="18,16" Margin="0,22,0,0" Accent="{StaticResource CyanBrush}"
+                             Visibility="{Binding ExtendedOffered, Converter={StaticResource Visible}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Style="{StaticResource Body}" FontWeight="SemiBold" Text="{c:T Sv='Utökad hårdvaruläsning', En='Extended hardware reading'}" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding ExtendedText}" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   Text="{c:T Sv='Spelar du onlinespel med fuskskydd? Det går inte att garantera att alla fuskskydd godtar drivrutinen. Krånglar ett spel stänger du av läsningen här, då tas drivrutinen bort.', En='Do you play online games with anti-cheat? There is no guarantee that every anti-cheat accepts the driver. If a game has trouble, turn the reading off here and the driver is removed.'}" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource AmberBrush}"
+                                   Text="{Binding ExtendedMessage}" Visibility="{Binding ExtendedMessage, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Content="{c:T Sv='AKTIVERA', En='ENABLE'}"
+                            Command="{Binding EnableExtendedCommand}" IsEnabled="{Binding ExtendedBusy, Converter={StaticResource Not}}" />
+                </Grid>
+            </c:ChamferBorder>
+            <c:ChamferBorder Style="{StaticResource Card}" Padding="22,18" Margin="0,22,0,0" Visibility="{Binding ExtendedOn, Converter={StaticResource Visible}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <TextBlock Style="{StaticResource Eyebrow}" VerticalAlignment="Center" Text="{c:T Sv='// SENSORER · LIVE', En='// SENSORS · LIVE'}" />
+                        <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Right" Content="{c:T Sv='STÄNG AV OCH TA BORT', En='TURN OFF AND REMOVE'}"
+                                Command="{Binding DisableExtendedCommand}" IsEnabled="{Binding ExtendedBusy, Converter={StaticResource Not}}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding ExtendedRows}" ItemTemplate="{StaticResource RowTemplate}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Foreground="{StaticResource AmberBrush}"
+                               Text="{Binding ExtendedMessage}" Visibility="{Binding ExtendedMessage, Converter={StaticResource Visible}}" />
+                </StackPanel>
+            </c:ChamferBorder>
+
             <Grid Margin="0,22,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
