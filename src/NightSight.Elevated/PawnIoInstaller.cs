@@ -55,6 +55,15 @@ internal static class PawnIoInstaller
                 marker.SetValue(PawnIo.Marker, 1, RegistryValueKind.DWord);
                 if (code is 0 or NeedsRestart) return code == NeedsRestart;
             }
+            using (var hklm = Machine())
+            using (var service = hklm.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO"))
+            {
+                // Nyligen borttagen: Windows raderar den gamla tjänsten först vid omstart.
+                if (service?.GetValue("DeleteFlag") is 1)
+                {
+                    throw new HelperException(L.T("Drivrutinen togs nyligen bort. Starta om datorn och försök igen.", "The driver was recently removed. Restart the PC and try again."));
+                }
+            }
             throw new HelperException(L.T("Windows tillät inte att drivrutinen installerades. Det händer till exempel på datorer som styrs av ett företag eller en skola.", "Windows did not allow the driver to be installed. This happens for example on PCs managed by a company or school."));
         }
         finally
