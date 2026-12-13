@@ -152,6 +152,10 @@ public static class PawnIo
     /// <summary>Markering i HKLM\SOFTWARE\NightSight: drivrutinen installerades av NightSight och får tas bort av NightSight.</summary>
     public const string Marker = "PawnIoInstalled";
 
+    /// <summary>Bara namn som Windows själv ger installerade drivrutinspaket, t.ex. "oem7.inf".</summary>
+    public static bool IsDriverPackageName(string name) =>
+        System.Text.RegularExpressions.Regex.IsMatch(name, @"\Aoem[0-9]{1,5}\.inf\z", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     public static Version? InstalledVersion()
     {
         using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);

@@ -26,6 +26,12 @@ internal static class PawnIoInstaller
             return false;
         }
 
+        // PawnIO 2.1 kunde krascha på Windows 10 före version 2004. Det är rättat i 2.2, men där tar vi ingen risk.
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+        {
+            throw new HelperException(L.T("Din Windows-version är för gammal för drivrutinen. Uppdatera Windows och försök igen.", "Your Windows version is too old for the driver. Update Windows and try again."));
+        }
+
         var file = Path.Combine(protectedDir, "PawnIO_setup.exe");
         try
         {
@@ -74,7 +80,33 @@ internal static class PawnIoInstaller
                 throw new HelperException(L.T("Läsningen är avstängd, men drivrutinen PawnIO kunde inte tas bort. Ta bort den i Windows under Installerade appar.", "The reading is turned off, but the PawnIO driver could not be removed. Remove it in Windows under Installed apps."));
             }
         }
+        RemovePackage(machine);
         marker.DeleteValue(PawnIo.Marker, false);
+    }
+
+    /// <summary>
+    /// PawnIO:s avinstallation lämnar med avsikt den inaktiva drivrutinsfilen kvar i Windows. Här tas även den bort.
+    /// Paketets namn (oemNN.inf) läses från PawnIO:s egen tjänst, så att ingen annan drivrutin kan träffas.
+    /// </summary>
+    private static void RemovePackage(RegistryKey machine)
+    {
+        try
+        {
+            string[] owners;
+            using (var service = machine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO"))
+            {
+                owners = service?.GetValue("Owners") as string[] ?? [];
+            }
+            foreach (var inf in owners.Where(PawnIo.IsDriverPackageName))
+            {
+                var code = Run(Path.Combine(Environment.SystemDirectory, "pnputil.exe"), $"/delete-driver {inf} /uninstall");
+                Log.Information("Drivrutinspaketet {Inf} togs bort med kod {Code}", inf, code);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Det vilande drivrutinspaketet kunde inte tas bort"); // ofarligt, Windows laddar det inte
+        }
     }
 
     private static RegistryKey Machine() => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);

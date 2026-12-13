@@ -35,6 +35,14 @@ public class SensorReportTests
     }
 
     [Theory]
+    [InlineData("oem7.inf", true)]
+    [InlineData("oem7.inf /force", false)]
+    [InlineData("oem7.inf\n", false)]
+    [InlineData("*", false)]
+    [InlineData("usb.inf", false)]
+    public void Only_real_package_names_are_removed(string name, bool ok) => Assert.Equal(ok, PawnIo.IsDriverPackageName(name));
+
+    [Theory]
     [InlineData(100.0, 95, 96)]  // processorns egen gräns
     [InlineData(85.0, 95, 81)]
     [InlineData(null, 95, 95)]   // okänd gräns: inställningen
