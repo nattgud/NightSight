@@ -340,6 +340,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _laptopHighPerformance;
     [ObservableProperty] private bool _gameSessionReports;
     [ObservableProperty] private bool _dailyCheck;
+    [ObservableProperty] private bool _shareUsageCount;
     [ObservableProperty] private bool _nanoleafWarning;
     [ObservableProperty] private bool _nanoleafConnected;
     [ObservableProperty] private string? _nanoleafStatus;
@@ -375,6 +376,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LaptopHighPerformance = s.LaptopHighPerformanceOnAc;
         GameSessionReports = s.Monitor.GameSessionReports;
         DailyCheck = s.Monitor.DailyCheck;
+        ShareUsageCount = s.ShareUsageCount;
         NanoleafWarning = s.Monitor.NanoleafWarning;
         NanoleafConnected = NightSight.Core.Monitoring.DangerLight.IsConnected;
         LanguageIndex = L.IsEnglish ? 1 : 0;
@@ -407,6 +409,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.LaptopHighPerformanceOnAc = LaptopHighPerformance;
             s.Monitor.GameSessionReports = GameSessionReports;
             s.Monitor.DailyCheck = DailyCheck;
+            s.ShareUsageCount = ShareUsageCount;
             s.Monitor.NanoleafWarning = NanoleafWarning;
             s.Monitor.CpuThresholdPercent = Math.Clamp(CpuThreshold, 5, 100);
             s.Monitor.CpuDurationMinutes = Math.Clamp(CpuMinutes, 1, 60);

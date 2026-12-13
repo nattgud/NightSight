@@ -49,6 +49,9 @@ public sealed class AppSettings
     public double DiskProblemPercent { get; set; } = 90;
     public List<string> SkippedVersions { get; set; } = new();
     public DateTimeOffset? RemindUpdateAfter { get; set; }
+
+    /// <summary>Räkna den här installationen i antalet användare (se UsageCounter).</summary>
+    public bool ShareUsageCount { get; set; } = true;
 }
 
 /// <summary>Notiser som visats, nyaste först. Target säger var mer information finns.</summary>
@@ -116,6 +119,9 @@ public sealed class AppState
     public DateTimeOffset? LastEventLogCheck { get; set; }
     public PendingUpdate? PendingUpdate { get; set; }
     public string? LastRunVersion { get; set; }
+
+    /// <summary>Dagen (UTC, yyyy-MM-dd) då installationen senast räknades.</summary>
+    public string? LastUsageCount { get; set; }
     public List<Monitoring.GameSessionReport> GameSessions { get; set; } = new();
 
     /// <summary>Senaste dygnskontrollen, och vilka problem som redan aviserats (kontroll → när).</summary>

@@ -21,6 +21,7 @@ public partial class App : Application
     private AppServices? _services;
     private TrayService? _tray;
     private UpdateCoordinator? _updates;
+    private readonly CancellationTokenSource _usage = new();
     private MainViewModel? _vm;
     private MainWindow? _window;
     private EventWaitHandle? _showEvent;
@@ -87,6 +88,9 @@ public partial class App : Application
         if (!_args.Contains("--minimized")) ShowWindow();
         else TrimMemory();
         _updates.Start();
+        var counter = new NightSight.Core.Usage.UsageCounter(() => _services.Settings, () => NightSight.Core.Storage.Stores.State.Load(),
+            change => NightSight.Core.Storage.Stores.State.Update(change), _services.Version);
+        _ = Task.Run(() => counter.LoopAsync(_usage.Token));
     }
 
     /// <summary>
@@ -283,6 +287,7 @@ public partial class App : Application
         {
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             _updates?.Stop();
+            _usage.Cancel();
             _services?.Dispose();
             Core.Monitoring.DangerLight.Stop();
             _tray?.Dispose();

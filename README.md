@@ -85,8 +85,8 @@ Go to **Settings → Apps → Installed apps → NightSight**. To remove the por
 
 ## Privacy and security
 
-- **No telemetry.** NightSight doesn't send information about you or your PC anywhere.
-- **The network is only used for:** checking GitHub for updates, fetching the game list, game images and search results from Wikipedia, Steam and PCGamingWiki (nothing about the PC is sent), and the network tests when you run an analysis (ping to Cloudflare's 1.1.1.1, and a short download and upload against Cloudflare to measure bufferbloat).
+- **Anonymous user count.** At most once a day NightSight sends its version number, and whether it is the first time that month or ever, to a small counter run by the developer. It has no ID and nothing about you, your PC or your games, and the counter stores only totals, not IP addresses. Turn it off under Settings → Count me as a user.
+- **The network is only used for:** the user count above, checking GitHub for updates, fetching the game list, game images and search results from Wikipedia, Steam and PCGamingWiki (nothing about the PC is sent), and the network tests when you run an analysis (ping to Cloudflare's 1.1.1.1, and a short download and upload against Cloudflare to measure bufferbloat).
 - **Administrator rights** are only needed for a few fixes. They are run by a small separate helper that can only perform a fixed list of actions, and Windows asks every time.
 - **Extended hardware reading** is off until you enable it. It installs the open-source driver [PawnIO](https://pawnio.eu) from its official GitHub release, and NightSight checks that the file is exactly the approved version. It only reads values and never controls fans, voltages or clock speeds. The same card removes it, but a driver that was already on the PC is left alone.
 - **Shortcuts** can only open tools and programs from a fixed list, never arbitrary commands.
