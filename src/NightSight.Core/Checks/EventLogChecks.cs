@@ -24,16 +24,34 @@ public static class EventQueries
 
     /// <summary>
     /// Microsoft Defender: 1116/1006 hot hittat, 1117/1007 åtgärd vidtagen, 1118/1119/1008 åtgärden misslyckades,
-    /// 1015 misstänkt beteende. Åtgärd vidtagen loggas som information, därför läses alla nivåer.
+    /// 1015 misstänkt beteende, 1009 återställt från karantän, 1011 borttaget från karantän. Åtgärd vidtagen loggas som information, därför läses alla nivåer.
     /// </summary>
     public static readonly EventKind Defender = new("defender", L.T("Microsoft Defender hittade ett hot", "Microsoft Defender found a threat"),
-        new[] { ("Microsoft-Windows-Windows Defender", new[] { 1006, 1007, 1008, 1015, 1116, 1117, 1118, 1119 }) },
+        new[] { ("Microsoft-Windows-Windows Defender", new[] { 1006, 1007, 1008, 1009, 1011, 1015, 1116, 1117, 1118, 1119 }) },
         "Microsoft-Windows-Windows Defender/Operational", OnlyProblems: false);
 
     public static readonly EventKind[] All = { Whea, DisplayReset, BugCheck, DiskErrors, Defender };
 
     public static bool IsDefenderDetection(EventEntry e) => e.Id is 1006 or 1015 or 1116 or 1008 or 1118 or 1119;
-    public static bool IsDefenderFailure(EventEntry e) => e.Id is 1008 or 1118 or 1119;
+
+    private static bool IsDefenderHandled(EventEntry e) => e.Id is 1007 or 1009 or 1011 or 1117;
+
+    /// <summary>
+    /// Fynd som ingen har tagit hand om. Ett fynd är hanterat när Defender senare har åtgärdat samma hot i samma fil,
+    /// eller när användaren har återställt eller tagit bort det från karantänen. Hittas hotet igen efteråt räknas det på nytt.
+    /// Går det inte att avgöra räknas fyndet som ohanterat.
+    /// </summary>
+    public static IReadOnlyList<EventEntry> UnhandledDefenderThreats(IReadOnlyList<EventEntry> events)
+    {
+        var handled = events.Where(IsDefenderHandled).ToList();
+        return events.Where(e => IsDefenderDetection(e) && !handled.Any(h => h.Time >= e.Time && SameThreat(e, h))).ToList();
+    }
+
+    private static bool SameThreat(EventEntry found, EventEntry handled)
+    {
+        if (DefenderThreatsCheck.ThreatName(found) is not { } name || DefenderThreatsCheck.ThreatName(handled) != name) return false;
+        return DefenderThreatsCheck.ThreatPath(found) is not { } path || handled.Message!.Contains(path, StringComparison.OrdinalIgnoreCase);
+    }
 
     public static string XPath(EventKind kind, TimeSpan window)
     {
@@ -317,12 +335,18 @@ public sealed class DefenderThreatsCheck : EventLogCheckBase
             return Ok(L.T("Defender har inte hittat några hot senaste 30 dagarna.", "Defender has not found any threats in the last 30 days."), Explanation,
                 L.T("Inga hot", "No threats"));
         }
-        var failures = events.Where(EventQueries.IsDefenderFailure).ToList();
-        var threats = detections.Concat(events).Select(e => (Name: ThreatName(e), Path: ThreatPath(e)))
+        var unhandled = EventQueries.UnhandledDefenderThreats(events);
+        var listed = unhandled.Count > 0 ? unhandled : detections;
+        var threats = listed.Select(e => (Name: ThreatName(e), Path: ThreatPath(e)))
             .Where(t => t.Name is not null).GroupBy(t => t.Name!).Take(5)
             .Select(g => g.Key + (g.Select(x => x.Path).FirstOrDefault(p => p is not null) is { } path ? $"\n   {path}" : "")).ToList();
-        var measured = EventQueries.Describe(detections);
+        var measured = EventQueries.Describe(listed);
         if (threats.Count > 0) measured += "\n\n" + L.T("Hot:", "Threats:") + "\n" + string.Join("\n", threats);
+
+        if (unhandled.Count == 0)
+        {
+            return Ok(L.T("Alla hot som Defender hittat senaste 30 dagarna är hanterade.", "All threats Defender has found in the last 30 days have been handled."), Explanation, measured);
+        }
 
         var steps = new List<string>
         {
@@ -336,15 +360,10 @@ public sealed class DefenderThreatsCheck : EventLogCheckBase
                 "If you recognise the file (e.g. a mod or cheat tool you downloaded yourself) and trust the source, you can leave it in quarantine – that is the safe choice."),
         };
 
-        if (failures.Count > 0)
-        {
-            return Result(CheckStatus.Problem, Severity.High,
-                L.T($"Defender hittade hot men kunde inte ta bort {failures.Count} av dem.", $"Defender found threats but could not remove {failures.Count} of them."),
-                Explanation, measured, L.T("Alla hot hanterade", "All threats handled"), steps);
-        }
-        return Result(CheckStatus.ImprovementPossible, Severity.Medium,
-            L.T($"Defender hittade {detections.Count} {(detections.Count == 1 ? "hot" : "hot")} senaste 30 dagarna och hanterade dem. Titta gärna i skyddshistoriken.",
-                $"Defender found {detections.Count} {(detections.Count == 1 ? "threat" : "threats")} in the last 30 days and handled them. Have a look at the protection history."),
-            Explanation, measured, L.T("Inga hot", "No threats"), steps);
+        // Samma hot loggas ofta flera gånger (hittat + misslyckad åtgärd), så hoten räknas, inte händelserna.
+        var count = unhandled.Select(e => (ThreatName(e), ThreatPath(e))).Distinct().Count();
+        return Result(CheckStatus.Problem, Severity.High,
+            L.T($"Defender har hittat {count} hot som inte är {(count == 1 ? "hanterat" : "hanterade")}.", $"Defender has found {count} {(count == 1 ? "threat that has" : "threats that have")} not been handled."),
+            Explanation, measured, L.T("Alla hot hanterade", "All threats handled"), steps);
     }
 }

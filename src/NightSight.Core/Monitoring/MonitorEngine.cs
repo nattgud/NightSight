@@ -271,6 +271,9 @@ public sealed class MonitorEngine
         return alerts;
     }
 
+    /// <summary>Så länge får Defender på sig att ta hand om ett nytt fynd innan NightSight larmar.</summary>
+    public static readonly TimeSpan DefenderGrace = TimeSpan.FromMinutes(3);
+
     /// <summary>Nya allvarliga händelser i händelseloggen sedan förra kontrollen.</summary>
     public IReadOnlyList<MonitorAlert> EvaluateEvents(DateTimeOffset now, IReadOnlyDictionary<EventQueries.EventKind, IReadOnlyList<EventEntry>> newEvents)
     {
@@ -281,15 +284,15 @@ public sealed class MonitorEngine
             if (events.Count == 0) continue;
             if (kind == EventQueries.Defender)
             {
-                // "Åtgärd vidtagen" ensamt är inget nytt larm; själva fyndet är det.
-                var found = events.Where(EventQueries.IsDefenderDetection).ToList();
+                // Bara hot som inte är hanterade. De allra senaste väntar till nästa kontroll, så att Defender hinner ta hand om dem.
+                var found = EventQueries.UnhandledDefenderThreats(events).Where(e => e.Time <= now.LocalDateTime - DefenderGrace).ToList();
                 if (found.Count == 0) continue;
                 var name = found.Select(DefenderThreatsCheck.ThreatName).FirstOrDefault(n => n is not null);
                 alerts.Add(new MonitorAlert("event:defender", AlertKind.Security,
                     kind.Name,
                     (name is null ? "" : name + ". ") +
-                    L.T("Öppna Windows-säkerhet → Skydd mot virus och hot → Skyddshistorik för att se vad som hittades och om det redan är hanterat.",
-                        "Open Windows Security → Virus & threat protection → Protection history to see what was found and whether it has already been handled."),
+                    L.T("Hotet är inte hanterat än. Öppna Windows-säkerhet → Skydd mot virus och hot → Skyddshistorik och välj vad som ska göras.",
+                        "The threat has not been handled yet. Open Windows Security → Virus & threat protection → Protection history and choose what to do."),
                     Array.Empty<string>(), now));
                 continue;
             }

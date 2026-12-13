@@ -388,8 +388,10 @@ public sealed class MonitorService : IDisposable
         {
             try
             {
-                var events = EventQueries.Read(_ctx.EventLog, kind, window + TimeSpan.FromMinutes(1))
-                    .Where(e => e.Time > since.Value)
+                // Defender-fynd som var för nya förra gången tas med nu.
+                var grace = kind == EventQueries.Defender ? MonitorEngine.DefenderGrace : TimeSpan.Zero;
+                var events = EventQueries.Read(_ctx.EventLog, kind, window + grace + TimeSpan.FromMinutes(1))
+                    .Where(e => e.Time > since.Value - grace)
                     .ToList();
                 if (events.Count > 0) found[kind] = events;
             }

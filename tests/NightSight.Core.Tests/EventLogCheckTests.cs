@@ -75,14 +75,13 @@ public class EventLogCheckTests : SwedishTest
     }
 
     [Fact]
-    public async Task Handled_defender_threat_is_an_improvement_with_name_and_path()
+    public async Task Handled_defender_threat_is_ok_but_still_listed()
     {
         var log = new FakeEventLog().Add(DefenderProvider, 1116, ThreatMessage, DefenderLog).Add(DefenderProvider, 1117, ThreatMessage, DefenderLog);
         var r = await new DefenderThreatsCheck(Fake.Context(events: log)).RunAsync();
-        Assert.Equal(CheckStatus.ImprovementPossible, r.Status);
+        Assert.Equal(CheckStatus.Ok, r.Status);
         Assert.Contains("Trojan:Win32/Malgent", r.Measured);
         Assert.Contains(@"C:\Games\x\driver.sys", r.Measured);
-        Assert.Contains(r.Shortcuts, s => s.Target == "tool:threats");
     }
 
     [Fact]
@@ -91,6 +90,31 @@ public class EventLogCheckTests : SwedishTest
         var log = new FakeEventLog().Add(DefenderProvider, 1116, ThreatMessage, DefenderLog).Add(DefenderProvider, 1118, ThreatMessage, DefenderLog);
         var r = await new DefenderThreatsCheck(Fake.Context(events: log)).RunAsync();
         Assert.Equal(CheckStatus.Problem, r.Status);
+        Assert.Contains(r.Shortcuts, s => s.Target == "tool:threats");
+    }
+
+    private static int Unhandled(params (int Id, int Minute, string Message)[] events)
+    {
+        var now = DateTimeOffset.Now;
+        var list = events.Select(e => new NightSight.Core.Platform.EventEntry(DefenderProvider, e.Id, now.LocalDateTime.AddMinutes(e.Minute), e.Message)).ToList();
+        var alerts = new MonitorEngine(() => new MonitorSettings()).EvaluateEvents(now,
+            new Dictionary<EventQueries.EventKind, IReadOnlyList<NightSight.Core.Platform.EventEntry>> { [EventQueries.Defender] = list });
+        return alerts.Count;
+    }
+
+    [Fact]
+    public void Defender_alert_follows_what_happened_after_the_detection()
+    {
+        var other = ThreatMessage.Replace("driver.sys", "other.sys");
+        Assert.Equal(0, Unhandled((1116, -60, ThreatMessage), (1117, -59, ThreatMessage)));                                   // karantän
+        Assert.Equal(0, Unhandled((1116, -60, ThreatMessage), (1117, -59, ThreatMessage), (1009, -50, ThreatMessage)));       // återställt av användaren
+        Assert.Equal(0, Unhandled((1116, -60, ThreatMessage), (1118, -59, ThreatMessage), (1009, -50, ThreatMessage)));
+        Assert.Equal(0, Unhandled((1116, -60, ThreatMessage), (1118, -59, ThreatMessage), (1117, -58, ThreatMessage)));       // lyckades till slut
+        Assert.Equal(0, Unhandled((1116, -1, ThreatMessage)));                                                                // Defender får tid på sig
+        Assert.Equal(1, Unhandled((1116, -60, ThreatMessage)));
+        Assert.Equal(1, Unhandled((1116, -60, ThreatMessage), (1118, -59, ThreatMessage)));                                   // åtgärden misslyckades
+        Assert.Equal(1, Unhandled((1116, -60, ThreatMessage), (1009, -50, ThreatMessage), (1116, -40, ThreatMessage)));       // hittat på nytt
+        Assert.Equal(1, Unhandled((1116, -60, ThreatMessage), (1116, -60, other), (1117, -59, other)));                       // en annan fil hanterades
     }
 
     [Fact]
@@ -105,7 +129,7 @@ public class EventLogCheckTests : SwedishTest
 
         var detected = new Dictionary<EventQueries.EventKind, IReadOnlyList<NightSight.Core.Platform.EventEntry>>
         {
-            [EventQueries.Defender] = [new(DefenderProvider, 1116, DateTime.Now, ThreatMessage)],
+            [EventQueries.Defender] = [new(DefenderProvider, 1116, DateTime.Now.AddMinutes(-10), ThreatMessage)],
         };
         var alert = Assert.Single(engine.EvaluateEvents(DateTimeOffset.Now, detected));
         Assert.Equal(AlertKind.Security, alert.Kind);
